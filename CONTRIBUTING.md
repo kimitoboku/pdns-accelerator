@@ -47,6 +47,27 @@ make test-handler
 disposable handler DB. `make soak-1h`, `make fuzz-10m`, and the 72h soak are
 long-running; do not claim them unless actually run.
 
+## Documentation contributions
+
+Documentation-only changes are welcome while the project is pre-release.
+
+- Keep a docs-only PR limited to documentation; do not mix in code, schema, or
+  deployment changes.
+- Use `docs/architecture.md` for the implemented state and `docs/TODO.md` for
+  remaining work. Do not move deferred work into the "implemented" section
+  without evidence.
+- Describe unverified behavior as deferred, not implemented, or smoke evidence
+  only. Do not add production-readiness or benchmark claims.
+- Remove obsolete paths and links. Check local Markdown links before opening a
+  PR, and run `git diff --check`.
+- Do not edit a captured directory under `docs/profiling/results/`; add a new
+  timestamped capture instead.
+- If a PR was closed, do not silently reuse or force-push it. Address the
+  feedback in a new focused PR unless a maintainer says otherwise.
+
+Docs-only changes do not require the SQL/handler suites unless they change
+commands, fixtures, or behavior descriptions that those suites verify.
+
 ## Code expectations
 
 - Keep `auth-engine` pure; storage returns facts and the engine decides
