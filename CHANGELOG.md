@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this project are documented here. The project is
+pre-release and does not yet have production support.
+
+## [Unreleased]
+
+### Added
+
+- Rust authoritative DNS data plane with UDP/TCP transport, EDNS, truncation,
+  pure resolution engine, memory backend, and zonefile handling.
+- SQL reference adapter for the PowerDNS generic-MySQL schema, behind the `sql`
+  feature and explicitly not a production fallback.
+- MySQL 8.4.13 DAEMON handler plugin with persistent UDS, worker-owned THDs,
+  consistent-snapshot reads, bounded materialization, candidate-name index
+  seeks, and ADR 0007 reverse-name descendant index.
+- Live handler differential/fault suite, C++ golden/ASan tests, and local
+  large-zone/matrix/evidence/soak/fuzz tooling.
+- Presigned DNSSEC: RRSIG attachment, NSEC/NSEC3 proof selection, DO handling,
+  fail-closed signed serving, SQL and C++ signed differentials (ADR 0008).
+- P7 Name Index core: immutable full-build snapshot, reversed-label lookup,
+  explicit generation publication, fallback policies, and memory-only
+  `auth-server --name-index` (ADR 0009).
+- Initial OSS project files: MIT/Apache-2.0 licenses, NOTICE, third-party
+  inventory, security policy, contribution guide, code of conduct, changelog,
+  GitHub templates, toolchain pin, and editor attributes.
+
+### Deferred / not production-ready
+
+- Online DNSSEC signing and key rollover.
+- MySQL CDC/GTID handoff, automatic P7 publication barriers, signed proof
+  indexes, and handler 0-RPC.
+- 10M-record measurements, PowerDNS call-graph profiling, full-mysqld
+  sanitizers, 1h/72h soak evidence, and coverage-guided fuzzing.
+- Remote CI/release provenance and the MySQL/PowerDNS legal/license review.
+
+See `docs/TODO.md` and `docs/profiling/p6-hardening.md` for the authoritative
+remaining work.

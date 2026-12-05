@@ -1,0 +1,34 @@
+== global status (cumulative) ==
+Com_delete	4
+Com_insert	1083
+Com_select	354570
+Com_stmt_close	13
+Com_stmt_execute	354320
+Com_stmt_prepare	142226
+Com_update	0
+Questions	595618
+
+== performance_schema digest totals ==
+pdns_digest_rows	0	0
+
+== performance_schema statement events (cumulative, top 20) ==
+statement/com/Execute	354320
+statement/com/Prepare	142222
+statement/com/Reset stmt	120128
+statement/sql/set_option	95498
+statement/com/Ping	48477
+statement/com/Reset Connection	47746
+statement/sql/begin	47738
+statement/sql/rollback	47737
+statement/com/Quit	1041
+statement/sql/insert	1011
+statement/sql/select	325
+statement/sql/error	111
+statement/sql/create_table	40
+statement/sql/show_status	24
+statement/com/Close stmt	13
+statement/sql/truncate	9
+statement/sql/drop_table	8
+statement/sql/drop_db	4
+statement/sql/create_db	4
+statement/sql/delete	4

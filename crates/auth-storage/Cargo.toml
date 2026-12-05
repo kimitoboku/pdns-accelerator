@@ -1,0 +1,22 @@
+[package]
+name = "auth-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+sql = ["dep:mysql", "dep:tokio"]
+
+[dependencies]
+bytes.workspace = true
+mysql = { version = "28", default-features = false, features = ["default-rust"], optional = true }
+domain.workspace = true
+octseq.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }

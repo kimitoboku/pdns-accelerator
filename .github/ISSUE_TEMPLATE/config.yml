@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/kimitoboku/pdns-accelerator/security/advisories/new
+    about: Report suspected vulnerabilities privately; do not open a public issue.
+  - name: Roadmap and current limitations
+    url: https://github.com/kimitoboku/pdns-accelerator/blob/main/docs/TODO.md
+    about: Read the milestones and non-production limitations before filing a feature request.

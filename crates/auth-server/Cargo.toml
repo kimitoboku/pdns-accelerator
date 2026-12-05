@@ -1,0 +1,25 @@
+[package]
+name = "auth-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "auth-server"
+path = "src/main.rs"
+
+[features]
+default = []
+sql = ["auth-storage/sql"]
+
+[dependencies]
+auth-storage = { path = "../auth-storage" }
+auth-transport = { path = "../auth-transport" }
+clap.workspace = true
+domain.workspace = true
+handler-client = { path = "../handler-client" }
+name-index = { path = "../name-index" }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

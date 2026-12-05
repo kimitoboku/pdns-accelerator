@@ -1,0 +1,155 @@
+name: pdns-accelerator
+
+services:
+  mysql:
+    image: ${MYSQL_IMAGE:-mysql:8.4}
+    container_name: pdns-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-test}
+      MYSQL_DATABASE: pdns
+      MYSQL_USER: pdns
+      MYSQL_PASSWORD: pdns-password
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+      - pdns-mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  powerdns:
+    image: ${PDNS_IMAGE:-powerdns/pdns-auth-50:5.0.10}
+    container_name: pdns-auth
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PDNS_AUTH_API_KEY: ${PDNS_API_KEY:-pdns-api-key-change-me}
+    volumes:
+      - ./pdns/pdns.conf:/etc/powerdns/pdns.conf:ro
+    ports:
+      - "${PDNS_DNS_PORT:-5354}:53/udp"
+      - "${PDNS_DNS_PORT:-5354}:53/tcp"
+
+  poweradmin:
+    image: ${POWERADMIN_IMAGE:-poweradmin/poweradmin:4.5.1}
+    container_name: poweradmin
+    depends_on:
+      mysql:
+        condition: service_healthy
+      powerdns:
+        condition: service_started
+    environment:
+      PA_CREATE_ADMIN: "true"
+      PA_ADMIN_PASSWORD: ${POWERADMIN_ADMIN_PASSWORD:-admin-password}
+      DB_TYPE: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: poweradmin
+      DB_PASS: poweradmin-password
+      DB_NAME: poweradmin
+      DB_WAIT_TIMEOUT: "60"
+      PA_PDNS_DB_NAME: pdns
+      PA_DNS_BACKEND: sql
+      PA_PDNS_API_URL: http://powerdns:8081
+      PA_PDNS_API_KEY: ${PDNS_API_KEY:-pdns-api-key-change-me}
+      DNS_NS1: ns1.example.com
+      DNS_NS2: ns2.example.com
+      DNS_HOSTMASTER: hostmaster.example.com
+    ports:
+      - "${POWERADMIN_PORT:-8080}:80"
+
+
+  mysql-handler:
+    profiles: ["handler"]
+    build:
+      context: ..
+      dockerfile: mysql-plugin/adapter/Dockerfile
+      args:
+        MYSQL_VERSION: ${MYSQL_VERSION:-8.4.13}
+    image: ${MYSQL_HANDLER_IMAGE:-pdns-mysql-handler:8.4.13}
+    container_name: pdns-mysql-handler
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-test}
+      MYSQL_DATABASE: pdns
+      MYSQL_USER: pdns
+      MYSQL_PASSWORD: pdns-password
+      PDNS_HANDLER_SOCKET: /run/pdns/handler.sock
+      PDNS_HANDLER_WORKERS: ${PDNS_HANDLER_WORKERS:-8}
+      PDNS_HANDLER_QUEUE: ${PDNS_HANDLER_QUEUE:-256}
+      PDNS_HANDLER_CONNECTIONS: ${PDNS_HANDLER_CONNECTIONS:-32}
+      PDNS_HANDLER_TEST_DELAY_AFTER_DOMAINS_MS: ${PDNS_HANDLER_TEST_DELAY_AFTER_DOMAINS_MS:-0}
+      PDNS_HANDLER_STATS_INTERVAL: ${PDNS_HANDLER_STATS_INTERVAL:-0}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - pdns-handler-mysql-data:/var/lib/mysql
+      - pdns-handler-socket:/run/pdns
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  pdns-accelerator-handler:
+    profiles: ["handler"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.auth
+    image: ${ACCELERATOR_HANDLER_IMAGE:-pdns-accelerator-handler:latest}
+    container_name: pdns-accelerator-handler
+    depends_on:
+      mysql-handler:
+        condition: service_healthy
+    command:
+      - --listen
+      - 0.0.0.0:53
+      - --handler-socket
+      - /run/pdns/handler.sock
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - pdns-handler-socket:/run/pdns:ro
+    ports:
+      - "${ACCELERATOR_HANDLER_DNS_PORT:-5356}:53/udp"
+      - "${ACCELERATOR_HANDLER_DNS_PORT:-5356}:53/tcp"
+
+  pdns-accelerator:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.auth
+    container_name: pdns-accelerator
+    depends_on:
+      mysql:
+        condition: service_healthy
+    command:
+      - --listen
+      - 0.0.0.0:53
+      - --mysql-url
+      - mysql://accelerator:accelerator-password@mysql:3306/pdns
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+    ports:
+      - "${ACCELERATOR_DNS_PORT:-5355}:53/udp"
+      - "${ACCELERATOR_DNS_PORT:-5355}:53/tcp"
+
+volumes:
+  pdns-mysql-data:
+  pdns-handler-mysql-data:
+  pdns-handler-socket:
+    name: pdns-handler-socket

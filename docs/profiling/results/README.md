@@ -1,0 +1,88 @@
+# Profiling evidence results
+
+This directory holds raw output from `tools/run_evidence.py`. Each run writes a
+timestamped subdirectory (`YYYYMMDDTHHMMSSZ`) so evidence stays attributable to a
+single capture.
+
+Latest local capture: `20261205T132658Z` (5 repetitions, 1M-record large zone,
+quick matrix, MySQL baseline). It contains 40 runs / 40,000 completed requests,
+0 network errors, and 0 SERVFAIL. Treat the contents as immutable; archive or copy a run rather
+than editing it in place.
+
+## What this is (and is not)
+
+The data is **fixture-local smoke and large-zone evidence** gathered against the
+compose stack. It is load-generator-limited and machine-local. It is **not** a
+production baseline, **not** a 10M-record result, and **not** a 72h soak. Do not
+quote these numbers as production performance or long-duration stability proof.
+
+## Directory layout
+
+A run directory contains:
+
+- `environment.txt` — UTC time, host/toolchain versions, compose images,
+  running stack, MySQL versions, and the redacted compose config.
+- `large-zone.jsonl` — one JSON object per repeated large-zone run. Each record
+  has `target`, `repetition_index`, a UTC `timestamp`, and the `dns_bench`
+  payload (latency percentiles, QPS, RCODE counts, errors). This suite uses
+  100% unique-NXDOMAIN queries under `large.example.com.`.
+- `matrix-quick.jsonl` — per-run and summary JSON from
+  `tools/bench_matrix.py --profile quick` (also `matrix-quick.log` for stdout and
+  stderr).
+- `mysql-baseline-before.txt` / `mysql-baseline-after.txt` — MySQL global status
+  and `performance_schema` snapshots around the PowerDNS-only run.
+- `mysql-baseline-report.txt` — top statement digests and counters after the
+  PowerDNS-only run.
+- `mysql-baseline-reset.txt` — result of the `performance_schema` digest reset.
+  If truncation lacked privilege, the runner records it and continues; the
+  before/after counters are then cumulative since the last successful reset.
+- `mysql-baseline-powerdns.json` — raw JSON for the PowerDNS-only run used for
+  the baseline.
+- `summary.json` — run counts, network errors, SERVFAIL counts/ratios, output
+  paths, per-section skip flags, and the overall pass/fail verdict.
+
+The runner exits non-zero on a hard failure, on any network error, or when the
+overall SERVFAIL ratio exceeds `0.001`.
+
+## Reproduce
+
+From the repository root with the stack up and `large.example.com` loaded into
+both MySQL containers (`make stack-up` / `make handler-up`, then
+`make large-zone`):
+
+```sh
+python3 tools/run_evidence.py
+```
+
+Defaults are 5 repetitions, 5s per run, 200 QPS, concurrency 8, zone
+`large.example.com.`, and targets `powerdns,sql-reference,handler`. The output
+directory defaults to `docs/profiling/results/<UTC timestamp>`.
+
+Faster local check:
+
+```sh
+python3 tools/run_evidence.py --repetitions 1 --duration 0.5 --rate 20 \
+  --output-dir /tmp/pdns-evidence-test
+```
+
+Skip sections that are not relevant to a given capture with `--skip-large`,
+`--skip-matrix`, or `--skip-baseline`.
+
+Only capture environment metadata:
+
+```sh
+bash tools/capture_environment.sh docs/profiling/results/<timestamp>/environment.txt
+```
+
+## Archive raw data
+
+Keep the whole run directory together, for example:
+
+```sh
+tar -czf "pdns-evidence-$(basename docs/profiling/results/<timestamp>).tar.gz" \
+  -C docs/profiling/results <timestamp>
+```
+
+Do not commit large raw archives unless a profiling record explicitly calls for
+it. If a result is cited in a profile document, keep the timestamped directory
+and reference it by name.

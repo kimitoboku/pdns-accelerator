@@ -1,0 +1,22 @@
+# Pinned external inputs for the P0/P3/P4/P5/P7 gates.
+# Update only together with docs/adr/0001-p0-version-pin.md, ADR 0005, ADR 0008, and ADR 0009.
+domain = "0.13.1"
+domain-features = ["zonefile", "ring"]
+domain-msrv = "1.87.0"
+rust = "1.95.0"
+mysql = "8.4.13 (official mysql:8.4.13 image; dynamic plugin load verified)"
+mysql-handler-image = "pdns-mysql-handler:8.4.13 (P3/P4 adapter built from mysql-source)"
+mysql-handler-socket-volume = "pdns-handler-socket"
+mysql-p4-migration = "deploy/mysql/init/03-p4-name-reversed.sql (generated name_reversed + domain_id_name_reversed index)"
+benchmark-tools = "tools/dns_bench.py, tools/bench_matrix.py, tools/gen_pdns_zone.py, tools/soak.py, tools/mysql_baseline.sh (stdlib/bash only)"
+fuzz = "fuzz/ cargo-fuzz targets + seed corpus; libfuzzer-sys 0.4; not in default workspace"
+mysql-source = "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.tar.gz"
+mysql-source-sha256 = "f6ddc7f7fb6462bab8b533b13c06af3fff57fa9ca12259b81ab13cd9930b9d58"
+powerdns = "5.0.10 (compose reference image; coarse smoke harness only)"
+
+dnssec-p5 = "presigned NSEC/NSEC3 serving; online signing remains gated"
+dnssec-p5-adr = "docs/adr/0008-p5-presigned-dnssec.md"
+mysql-plugin-nsec3-crypto = "system libcrypto (OpenSSL EVP SHA-1)"
+
+p7-name-index = "immutable full-build snapshot + explicit generation publication; CDC/handler 0-RPC deferred"
+p7-name-index-adr = "docs/adr/0009-p7-name-index.md"

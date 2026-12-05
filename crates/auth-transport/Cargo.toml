@@ -1,0 +1,17 @@
+[package]
+name = "auth-transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+auth-engine = { path = "../auth-engine" }
+auth-storage = { path = "../auth-storage" }
+domain.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
