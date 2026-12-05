@@ -1,0 +1,19 @@
+pdns-accelerator
+Copyright 2026 The pdns-accelerator Authors
+
+This repository is an experimental research prototype. It is not a production
+release and must not be presented as production-ready.
+
+The project is licensed under the MIT License OR the Apache License, Version
+2.0. See LICENSE-MIT and LICENSE-APACHE.
+
+Third-party components are listed in THIRD_PARTY.md. This NOTICE is
+informational and is not a legal opinion. In particular, distributing a dynamic
+MySQL server plugin and any MySQL source-derived binary requires the separate
+legal/license review tracked in docs/TODO.md. PowerDNS is used as a reference
+implementation and compose image; it is not linked into the Rust data plane.
+No third-party component is relicensed by this repository.
+
+Unless explicitly stated otherwise, material intentionally submitted for
+inclusion in this project is accepted under the project's MIT OR Apache-2.0
+terms.

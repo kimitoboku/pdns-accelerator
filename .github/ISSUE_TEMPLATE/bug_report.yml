@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible correctness or reliability bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security vulnerabilities here. See SECURITY.md.
+        Do not include real QNAMEs, credentials, keys, or customer data.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Minimal commands, fixture, and query. Use synthetic names.
+      placeholder: |
+        cargo run ...
+        dig ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Commit, OS, Rust toolchain, MySQL/PowerDNS images, and backend.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Redact QNAMEs, source addresses, keys, and RDATA as needed.
+      render: text
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check
+      options:
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I removed secrets, private keys, and real customer data.
+          required: true

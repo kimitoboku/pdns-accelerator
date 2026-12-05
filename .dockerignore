@@ -1,0 +1,8 @@
+target
+**/target
+.git
+.DS_Store
+**/*.rs.bk
+docs
+README.md
+AGENTS.md

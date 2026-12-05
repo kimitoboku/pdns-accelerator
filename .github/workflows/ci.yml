@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Clippy (SQL feature)
+        run: cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+
+      - name: Fuzz harness check
+        run: |
+          cargo fmt --manifest-path fuzz/Cargo.toml -- --check
+          cargo check --manifest-path fuzz/Cargo.toml --bins
+          cargo clippy --manifest-path fuzz/Cargo.toml --bins -- -D warnings
+
+      - name: Compose config
+        run: docker compose -f deploy/docker-compose.yml config

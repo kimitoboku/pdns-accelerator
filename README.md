@@ -1,0 +1,419 @@
+# pdns-accelerator
+
+A Rust authoritative DNS data plane prototype that targets the PowerDNS
+generic-MySQL schema. The design goal is to improve unique-random-QNAME
+NXDOMAIN cost by moving resolution facts and zone discovery into a single
+bounded storage RPC instead of the PowerDNS Core / GSQLBackend path.
+
+Design document: `docs/inital_design/rust-mysql-auth-design-v4.md`
+
+> Status: P1/P2, P3, P4, P5 presigned DNSSEC, and the P7 Name Index core are
+> implemented. The Rust data plane, SQL reference adapter, and C++ MySQL handler
+> adapter are tested against MySQL 8.4.13. P4 includes candidate-name index
+> seeks, an optional reverse-name suffix index, aggregate metrics, and local
+> smoke/large-zone/matrix harnesses; a 5-repetition 1M-record smoke has been
+> run. P5 serves presigned RRSIG/NSEC/NSEC3 data and keeps online signing gated.
+> P7 provides a full-build immutable name index and explicit generation
+> publication; MySQL CDC and the handler 0-RPC path are deferred. PowerDNS
+> call-graph baseline, 10M-record tuning, online signing, CDC, and production
+> benchmarks are not complete. Overall remaining work and the OSS
+> public-readiness gate are in `docs/TODO.md`; deferred P6/P5/P7 evidence is in
+> `docs/profiling/p6-hardening.md`. This is not production-ready.
+
+## Current status
+
+| Area | State | Notes |
+|---|---|---|
+| UDP/TCP transport | Implemented | `domain` parser/builder, EDNS, BADVERS, truncation, TCP framing |
+| Pure resolution engine | Implemented | positive, NODATA, NXDOMAIN, ENT, wildcard, delegation/glue, DS-at-cut, DNAME, negative TTL, presigned DNSSEC RRSIG/NSEC/NSEC3 |
+| Memory backend | Implemented | zonefile loading, multiple zones, DS parent selection |
+| Handler RPC schema | Implemented | frame codec, HELLO/PING, bounded `RESOLVE_CONTEXT`, golden vectors |
+| Handler UDS client | Implemented | pooled slots, deadlines, reconnect on fault, HELLO revalidation, fault tests, `AuthoritativeStorage` adapter |
+| `auth-server` handler mode | Implemented | `--handler-socket` selects the RPC backend |
+| SQL reference adapter | Implemented (feature) | consistent snapshot, bounded suffix zone discovery, PowerDNS `content`/`prio`, wired into `auth-server --mysql-url`, differential test |
+| MySQL handler C++ adapter | Implemented (P3/P4/P5 presigned) | dynamic DAEMON plugin, UDS RPC, worker-owned THD, consistent snapshot, candidate-name index seeks, reverse-name suffix index for descendant/ENT checks, safe fallback, aggregate metrics; see `docs/profiling/p4-candidate-index.md` |
+| Handler live/fault suite | Implemented | C++ golden/ASan (candidate planner and DNSSEC proof selection), live memory differential including signed NSEC/NSEC3 zones, snapshot, queue, timeout, DDL, disconnect, restart, and P4 suffix-index/metrics checks via `make test-handler` |
+| ADR 0007 fallback | Verified | C++ legacy-schema script and SQL `legacy_schema_fallback_matches_memory` |
+| Evidence archive | 5-rep 1M smoke | `docs/profiling/results/20261205T132658Z/`; 40 runs, 40,000 completed, 0 errors, 0 SERVFAIL |
+| P4/P6 profiling harness | Implemented | `tools/dns_bench.py`, `bench_matrix.py`, `gen_pdns_zone.py`, `run_evidence.py`, `mysql_baseline.sh`, and `soak.py`; local evidence only |
+| P4 reverse-name index | Implemented (optional migration) | `records.name_reversed` + `domain_id_name_reversed`; removes descendant scan when applied; ADR 0007 |
+| PowerDNS SQL baseline | Harness implemented | `tools/mysql_baseline.sh` and `make profile-pdns`; SQL statement counts, not a call graph; see `docs/profiling/p4-powerdns-baseline.md` |
+| PowerDNS call-graph baseline | Not complete | compose provides PowerDNS 5.0.10; no call-graph/source-counter profile |
+| DNSSEC | Presigned implemented | RRSIG/NSEC/NSEC3 selected for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; online signing remains `SERVFAIL`; see ADR 0008 |
+| Name Index / CDC | Core implemented; CDC deferred | full-build immutable snapshot, reversed-label lookup, generation publication, and `auth-server --name-index` for memory; signed/unknown zones fall back; no MySQL CDC or handler 0-RPC; ADR 0009 |
+| Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
+| Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
+| Benchmarks / 72h soak | Harness + 5-rep 1M smoke | 1M 5-rep and quick-matrix evidence exist; 10M, production baseline, and 72h soak are deferred |
+| Deferred P6/P5/P7 | Marked | 10M, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, GitHub run, online DNSSEC signing, MySQL CDC/handler 0-RPC |
+
+## What works now
+
+- UDP and TCP on IPv4 or IPv6; TCP length-prefixed framing.
+- EDNS(0) payload negotiation, `DO` extraction, BADVERS, unknown options ignored.
+- Bounded UDP truncation with `TC`; TCP responses up to 65535 bytes.
+- Authoritative positive answers, CNAME returns (no server-side chase),
+  NODATA/NXDOMAIN with `min(SOA TTL, SOA.MINIMUM)` negative TTL.
+- Empty non-terminals, wildcard synthesis, wildcard type mismatch as NODATA,
+  wildcard blocking by ENT.
+- Referrals with `AA=0` and in-bailiwick glue; DS at a zone cut answered from
+  the parent; parent-zone preference for DS.
+- DNAME synthesis for strict descendants and `YXDOMAIN` on name overflow.
+- `REFUSED` for non-authoritative names and unsupported class; `SERVFAIL` for
+  storage failures, missing signed-zone proofs, and online-signing mode.
+- Presigned DNSSEC serving for DO=1 and explicit DNSSEC RR queries: RRSIGs are
+  attached to answer/authority RRsets, NSEC/NSEC3 proofs are selected for
+  NODATA/NXDOMAIN/wildcard/delegation cases, and unsolicited DNSSEC records are
+  stripped when DO=0. A signed answer without required proof is `SERVFAIL`.
+- Bounded handler client protocol: request 4 KiB, response 4 MiB, RR/query
+  1024, one in-flight request per connection slot.
+- SQL reference adapter over `domains`, `records`, and the PowerDNS
+  `name/type/content/ttl/prio/disabled` semantics.
+- C++ MySQL handler adapter behind a persistent UDS. It uses one worker-owned
+  `THD` per worker, a `REPEATABLE READ WITH CONSISTENT SNAPSHOT` read view
+  across `domains` and `records`, candidate-name index seeks through
+  `domains.name_index` and `records.nametype_index`, a bounded in-bailiwick
+  glue pass, bounded response materialization, and `SERVFAIL` on storage or
+  schema failure. With the ADR 0007 migration, descendant/ENT checks use
+  `domain_id_name_reversed` instead of scanning the zone.
+- The P4 adapter emits aggregate requests/index-seek/rows/descendant-check/
+  suffix-index counters when `PDNS_HANDLER_STATS_INTERVAL` is set; it never
+  logs QNAME.
+- Handler fault coverage: partial frame, bad magic, disconnect, timeout, queue
+  saturation, concurrent update snapshot, concurrent DDL, and MySQL restart.
+
+## Known limits and non-goals
+
+- MySQL C++ ABI stays in the plugin; no MySQL internal API is exposed to Rust.
+- No production SQL fallback. The SQL adapter is comparison-only.
+- P4 positive lookups use candidate-name index seeks. Descendant/ENT checks
+  use the optional reverse-name suffix index from ADR 0007. Without that
+  migration the adapter keeps the safe `records.domain_id` scan; unique
+  NXDOMAIN cost then depends on the zone size.
+- No PowerDNS Core, GSQLBackend, REST API, or control-plane integration.
+- No AXFR/IXFR, NOTIFY, UPDATE, recursion, admin API, or TSIG.
+- Presigned DNSSEC is supported; online signing with keys from `cryptokeys`,
+  signature caching, and rollover are not. `OnlineSigning` zones are refused
+  rather than silently downgraded to unsigned.
+- SQL and handler presigned proof paths materialize the zone's DNSSEC rows for
+  signed zones; there is no dedicated proof index yet (P7).
+- P7 provides a full-build immutable snapshot and explicit publication API.
+  There is no MySQL CDC/GTID handoff, automatic publication barrier, external
+  writer detection, or handler 0-RPC path. Signed zones return `Unavailable`
+  and fall back to the authoritative backend. No general query cache exists.
+- CNAME/DNAME chains are not chased inside the server. Alias RRsets are returned.
+- `ANY` currently returns all RRsets at the name. RFC 8482 minimal-answer policy
+  is still an open decision.
+- The server loads one memory zone; the library can hold multiple zones.
+- `--mysql-url` uses the SQL reference adapter. It is for comparison/testing,
+  not a production fallback.
+- Fuzz harness/seeds and CI exist, but no coverage-guided fuzz campaign,
+  production benchmark baseline, or soak results are present.
+
+## Repository layout
+
+```text
+crates/
+  auth-server/       # runnable data plane; memory or handler backend
+  auth-transport/    # domain facade, UDP/TCP, EDNS, truncation
+  auth-engine/       # pure resolution and response plan
+  auth-storage/      # contract, memory adapter, zonefile/text RDATA parsing
+  auth-storage/sql   # feature-gated SQL reference adapter
+  auth-dnssec/       # DNSSEC serving-mode readiness and proof policy (P5)
+  handler-client/    # pooled UDS client and storage adapter
+  handler-protocol/  # bounded RPC framing, HELLO/PING, RESOLVE_CONTEXT
+  name-index/        # P7 immutable full-build snapshot and publication
+mysql-plugin/adapter/ # C++ handler adapter, golden tests, fault probe
+tools/               # load generator, matrix, large-zone, baseline, soak, fuzz seeds
+fuzz/                # cargo-fuzz targets and seed corpus
+deploy/              # MySQL 8.4 compose + PowerDNS-shaped schema/seed
+docs/TODO.md         # roadmap, milestones, OSS publication gate
+docs/adr/            # accepted decisions and open gates
+docs/profiling/      # P0 history, P3/P4/P6 evidence
+docs/profiling/results/ # raw timestamped evidence
+```
+
+## Quick start
+
+```sh
+cargo build --workspace
+cargo test --workspace
+cargo run -p auth-server -- --listen 127.0.0.1:5353
+cargo run -p auth-server -- --listen 127.0.0.1:5353 --name-index
+```
+
+The default demo zone is `example.com.`:
+
+```sh
+dig @127.0.0.1 -p 5353 www.example.com A
+dig @127.0.0.1 -p 5353 missing.example.com A
+dig @127.0.0.1 -p 5353 foo.wild.example.com A
+dig +tcp @127.0.0.1 -p 5353 www.example.com A
+```
+
+Serve a zonefile instead:
+
+```sh
+cargo run -p auth-server -- \
+  --listen 127.0.0.1:5353 \
+  --zone-file ./example.zone \
+  --origin example.com. \
+  --zone-id 1
+```
+
+### `auth-server` options
+
+| Option | Environment | Default | Meaning |
+|---|---|---|---|
+| `--listen` | `AUTH_LISTEN` | `127.0.0.1:5353` | UDP and TCP listen address |
+| `--zone-file` | `AUTH_ZONE_FILE` | built-in demo | memory-backend zonefile |
+| `--origin` | `AUTH_ZONE_ORIGIN` | `example.com.` | zone apex for that file |
+| `--zone-id` | `AUTH_ZONE_ID` | `1` | zone ID passed to the engine |
+| `--disable-tcp` | `AUTH_DISABLE_TCP` | `false` | UDP only |
+| `--handler-socket` | `AUTH_HANDLER_SOCKET` | unset | use a handler RPC UDS instead of memory |
+| `--mysql-url` | `AUTH_MYSQL_URL` | unset | SQL reference adapter (`--features sql` builds only) |
+| `--name-index` | `AUTH_NAME_INDEX` | `false` | build P7 generation 1 over the memory zone (not handler/SQL) |
+
+## Handler RPC mode
+
+```sh
+cargo run -p auth-server -- \
+  --listen 127.0.0.1:5353 \
+  --handler-socket /run/pdns/handler.sock
+```
+
+The server performs HELLO at startup and sends one `RESOLVE_CONTEXT` request per
+query. The C++ adapter implements the wire schema in `crates/handler-protocol`
+and reproduces its golden vectors. `handler-client` also has an in-process UDS
+mock for fault tests. Start the real adapter with `make handler-up`; see
+`deploy/README.md`.
+
+## Docker test environment
+
+`deploy/docker-compose.yml` runs MySQL 8.4, PowerDNS 5.0.10, Poweradmin, and
+the Rust data plane together:
+
+```sh
+make stack-up        # SQL reference comparison stack
+make handler-up      # MySQL 8.4.13 + C++ handler + handler-backed auth server
+make test-handler    # golden, live differential, snapshot, and fault suite
+```
+
+| Service | Endpoint | Notes |
+|---|---|---|
+| `pdns-accelerator` | `127.0.0.1:5355` UDP/TCP | SQL reference backend |
+| `pdns-accelerator-handler` | `127.0.0.1:5356` UDP/TCP | C++ handler backend (`handler` profile) |
+| PowerDNS | `127.0.0.1:5354` UDP/TCP | gmysql backend |
+| Poweradmin | http://127.0.0.1:8080 | `admin` / `admin-password` |
+| MySQL | `127.0.0.1:3306` | test-only credentials |
+| MySQL handler | internal UDS volume | `pdns-handler-socket` |
+
+See `deploy/README.md` for credentials, logs, reset, and comparison commands.
+The compose seed deliberately omits ENT rows so the SQL and P4 handler
+descendant checks are exercised.
+
+## SQL reference adapter
+
+The SQL adapter is behind the `sql` feature and is not a production fallback.
+It uses bounded suffix zone discovery, candidate-name record queries, and the
+reverse-name index for descendant checks inside one consistent snapshot,
+matching the P4 handler's logical search.
+
+```sh
+make mysql-up
+make test-sql
+make mysql-down
+```
+
+Or directly:
+
+```sh
+TEST_MYSQL_URL='mysql://root:test@127.0.0.1:3306/pdns_test' \
+  cargo test -p auth-storage --features sql differential -- --nocapture
+```
+
+The test compares memory and SQL resolution facts for positive, NODATA,
+NXDOMAIN, ENT, wildcard, referral, DS-at-cut, DNAME, CNAME, and descendant
+cases. Ordering is normalised; semantics are not. The Make target creates the
+`pdns_test` database before running, so it does not modify the live `pdns`
+fixture used by the stack.
+
+## Verification
+
+Current checks:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+```
+
+The handler-client mock fault tests can be run alone:
+
+```sh
+make test-fault
+make test-sql-legacy
+PDNS_FALLBACK_TEST_CONFIRM=1 make test-handler-fallback
+```
+
+`make ci-check` runs the local CI-equivalent checks (fmt, clippy, tests,
+SQL-feature clippy, fuzz-harness check, compose config). GitHub Actions still
+needs a remote run.
+
+The handler suite builds the MySQL 8.4.13 plugin and runs:
+
+- C++ golden-vector tests plus ASan/UBSan in the image build
+- live `handler-client` differential against the memory adapter
+- HELLO/PING, partial frame, bad magic, disconnect, and timeout probes
+- concurrent-update snapshot, concurrent DDL, queue saturation, and restart
+- P4 aggregate index-seek and suffix-index metric emission
+
+```sh
+make test-handler
+```
+
+The ADR 0007 fallback can be checked without replaying the whole suite. This
+drops `name_reversed`/`domain_id_name_reversed` from the disposable handler DB,
+probes ENT and unique-NXDOMAIN, verifies `descendant_fallback_scans>0` with
+`suffix_index_seeks=0`, then restores the migration via a trap:
+
+```sh
+PDNS_FALLBACK_TEST_CONFIRM=1 mysql-plugin/adapter/tests/fallback_test.sh
+```
+
+The SQL reference legacy schema is covered by
+`legacy_schema_fallback_matches_memory`, which creates a separate database and
+is skipped unless `TEST_MYSQL_URL` is set.
+
+Local P4 smoke measurement (requires the SQL and handler stacks):
+
+```sh
+make bench
+make bench-matrix MATRIX_PROFILE=quick BENCH_DURATION=2 BENCH_RATE=200
+make large-zone LARGE_ZONE_RECORDS=1000000
+make bench-large
+make profile-pdns
+make evidence
+make soak SOAK_DURATION_HOURS=0.1
+make soak-1h
+make fuzz-seeds
+make fuzz-check
+make fuzz-10m
+```
+
+`make bench` uses `tools/dns_bench.py`; it is a load-generator-limited smoke
+run, not a PowerDNS call-graph baseline. `make large-zone` loads the same
+fixture into both MySQL containers. `make profile-pdns` records MySQL SQL
+statement counters for PowerDNS; see `docs/profiling/p4-powerdns-baseline.md`.
+`make evidence` runs the 5-repetition large-zone, quick matrix, and SQL
+baseline capture into `docs/profiling/results/<timestamp>/`. `make soak` is a
+chunked harness; a 72h run has not been performed. `make soak-1h` and
+`make fuzz-10m` are implemented but were not run in this environment (wall
+clock and cargo-fuzz/nightly availability). `make bench-matrix` covers label
+depth, DO=0/1, qname distributions, NXDOMAIN ratios, concurrency, and rate.
+`make fuzz-check` compiles the fuzz targets; `make fuzz` needs cargo-fuzz and
+nightly.
+
+The default workspace has 68 Rust unit/integration tests; the `sql` feature
+adds candidate-zone, reverse-name, DNSSEC differential, and legacy-fallback cases. The
+SQL differential test is skipped unless `TEST_MYSQL_URL` is set. A manual `dig` smoke test over
+UDP and TCP has been performed; the SQL differential and the handler/end-to-end
+differential have been run against MySQL 8.4.
+
+## Pinned inputs
+
+See `versions.lock`.
+
+- Rust 1.95.0 for this workspace; MSRV 1.87
+- `domain` 0.13.1 with `zonefile`
+- MySQL 8.4.13: official `mysql:8.4.13` image, pinned source tarball and
+  SHA-256 in `versions.lock`; dynamic handler plugin build/load verified
+- Handler runtime: `pdns-mysql-handler:8.4.13` built from that source, with the
+  `pdns-handler-socket` UDS volume
+- PowerDNS 5.0.10: compose reference only; coarse smoke harness, no
+  call-graph baseline yet
+
+## P3/P4/P5 result and next phase
+
+P3 is complete on MySQL 8.4.13: dynamic DAEMON plugin, persistent UDS,
+worker-owned `THD`, bounded queue, one consistent snapshot read view, and
+`SERVFAIL` on storage/schema failure. P4 adds suffix-candidate zone discovery,
+candidate-name record seeks, a bounded glue pass, a reverse-name suffix index
+for descendant/ENT checks, aggregate metrics, and a local load generator. With
+the ADR 0007 migration, the positive and unique-NXDOMAIN paths no longer scan
+the whole zone.
+
+P4 implementation is complete for the unsigned PoC. P3/P4 evidence and residual
+risks are recorded in `docs/profiling/p3-cpp-handler-adapter.md`,
+`docs/profiling/p4-candidate-index.md`, ADR 0005, ADR 0006, and ADR 0007. The
+remaining evidence and production hardening are:
+
+1. PowerDNS 5.0.10 call-graph/source-counter baseline and the A/D/E
+   differential measurements (P6 evidence). A SQL statement-count baseline
+   exists, but it is not a call graph.
+2. Measure 10M-record zones and verify the reverse-name index plan with
+   cold/warm caches and deeper labels; 5-rep 1M evidence exists (P6).
+3. Additional production hardening: full-mysqld ASan/UBSan, 1h soak/10min fuzz
+   execution, 72h soak, and a coverage-guided fuzz campaign (P6). CI exists but
+   has not run on GitHub yet.
+4. Online DNSSEC signing (key source, signature cache, rollover) and the
+   P7 Name Index CDC/publication production path. The full-build snapshot and
+   explicit generation API exist under ADR 0009; presigned DNSSEC is implemented
+   under ADR 0008, while independent validating-resolver and NSEC3 Opt-Out
+   fixtures remain conformance work.
+
+P5 presigned DNSSEC is implemented under ADR 0008. It serves RRSIGs for
+DO=1/explicit DNSSEC queries, selects NSEC/NSEC3 proofs for NODATA, NXDOMAIN,
+wildcard, delegation, and DNAME paths, and fails closed when signature or proof
+data is missing. Online signing, key loading, signature cache/rollover, and
+independent validating-resolver/NSEC3 Opt-Out conformance remain open.
+
+P7 Name Index core is implemented under ADR 0009: an immutable full-build
+snapshot, reversed-label trie lookup for exact/ENT/cut/DNAME/wildcard facts,
+strictly newer generation publication, and hit/miss fallback policies. The
+memory backend can be run with `cargo run -p auth-server -- --name-index`.
+MySQL CDC/GTID handoff, automatic publish barriers, signed-zone proof indexes,
+and the handler 0-RPC fast path remain deferred.
+
+The exact deferred items and existing preparations are listed in
+`docs/profiling/p6-hardening.md`.
+
+## License
+
+Licensed under either of:
+
+- Apache License, Version 2.0 (`LICENSE-APACHE`)
+- MIT License (`LICENSE-MIT`)
+
+at your option. Third-party components and the pending MySQL plugin
+distribution review are described in `NOTICE` and `THIRD_PARTY.md`.
+
+## Security
+
+This is not production-ready. Do not report vulnerabilities in public issues;
+see `SECURITY.md`.
+
+## Contributing
+
+Read `AGENTS.md`, `docs/TODO.md`, and `CONTRIBUTING.md` before changing
+behavior, schema, protocol, DNSSEC mode, or publication semantics. Support
+scope is described in `SUPPORT.md`.
+
+## Further reading
+
+- `docs/TODO.md` (roadmap, milestones, OSS publication gate)
+- `docs/inital_design/rust-mysql-auth-design-v4.md`
+- `docs/adr/0001-p0-version-pin.md`
+- `docs/adr/0002-p1-memory-engine.md`
+- `docs/adr/0003-handler-rpc-and-client.md`
+- `docs/adr/0004-sql-reference-adapter.md`
+- `docs/adr/0005-p3-cpp-handler-adapter.md`
+- `docs/adr/0006-p4-candidate-index.md`
+- `docs/adr/0007-p4-reverse-name-index.md`
+- `docs/adr/0008-p5-presigned-dnssec.md`
+- `docs/adr/0009-p7-name-index.md`
+- `docs/profiling/p3-cpp-handler-adapter.md`
+- `docs/profiling/p4-candidate-index.md`
+- `docs/profiling/p4-powerdns-baseline.md`
+- `docs/profiling/p6-hardening.md`
+- `docs/profiling/results/README.md`

@@ -1,0 +1,11 @@
+[package]
+name = "auth-dnssec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+auth-storage = { path = "../auth-storage" }
+domain.workspace = true
+thiserror.workspace = true

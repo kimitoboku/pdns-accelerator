@@ -1,0 +1,62 @@
+//! DNSSEC serving support (P5).
+//!
+//! Presigned proof selection lives in `auth-storage`; this crate owns the
+//! serving-mode readiness policy shared by the data plane. Online signing is
+//! still rejected until key loading and a signature cache exist.
+
+#![forbid(unsafe_code)]
+
+use auth_storage::{DnssecMode, MAX_NSEC3_ITERATIONS};
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum DnssecError {
+    #[error("DNSSEC mode {0:?} is not implemented yet (P5)")]
+    UnsupportedMode(DnssecMode),
+    #[error("NSEC3 iteration count {0} exceeds policy limit {1}")]
+    ExcessiveNsec3Iterations(u16, u16),
+    #[error("signature error: {0}")]
+    Signature(String),
+}
+
+pub use auth_storage::MAX_NSEC3_ITERATIONS as MAX_NSEC3_ITERATIONS_POLICY;
+
+/// Returns `Ok` only for modes the data plane can currently serve correctly.
+pub fn check_readiness(mode: DnssecMode) -> Result<(), DnssecError> {
+    match mode {
+        DnssecMode::Unsigned | DnssecMode::PreSigned => Ok(()),
+        DnssecMode::OnlineSigning => Err(DnssecError::UnsupportedMode(mode)),
+    }
+}
+
+pub fn check_nsec3_iterations(iterations: u16) -> Result<(), DnssecError> {
+    if iterations > MAX_NSEC3_ITERATIONS {
+        Err(DnssecError::ExcessiveNsec3Iterations(
+            iterations,
+            MAX_NSEC3_ITERATIONS,
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsigned_is_ready() {
+        assert!(check_readiness(DnssecMode::Unsigned).is_ok());
+    }
+
+    #[test]
+    fn presigned_is_ready_but_online_is_refused() {
+        assert!(check_readiness(DnssecMode::PreSigned).is_ok());
+        assert!(check_readiness(DnssecMode::OnlineSigning).is_err());
+    }
+
+    #[test]
+    fn nsec3_iteration_bound() {
+        assert!(check_nsec3_iterations(MAX_NSEC3_ITERATIONS).is_ok());
+        assert!(check_nsec3_iterations(MAX_NSEC3_ITERATIONS + 1).is_err());
+    }
+}

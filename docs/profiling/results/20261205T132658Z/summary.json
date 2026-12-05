@@ -1,0 +1,136 @@
+{
+  "arguments": {
+    "concurrency": 8,
+    "duration": 5.0,
+    "rate": 200.0,
+    "repetitions": 5,
+    "targets": [
+      "powerdns",
+      "sql-reference",
+      "handler"
+    ],
+    "zone": "large.example.com."
+  },
+  "environment": {
+    "ok": true,
+    "path": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/environment.txt"
+  },
+  "errors": [],
+  "failed": false,
+  "generated_at": "2026-12-05T13:26:58Z",
+  "max_servfail_ratio": 0.001,
+  "notes": [
+    "fixture-local smoke/large-zone evidence; not production, 10M-record, or 72h results"
+  ],
+  "output_dir": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z",
+  "sections": {
+    "baseline": {
+      "failed": false,
+      "paths": {
+        "after": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/mysql-baseline-after.txt",
+        "before": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/mysql-baseline-before.txt",
+        "powerdns_run": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/mysql-baseline-powerdns.json",
+        "report": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/mysql-baseline-report.txt",
+        "reset": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/mysql-baseline-reset.txt"
+      },
+      "powerdns": {
+        "achieved_qps": 200.09,
+        "completed": 1000,
+        "concurrency": 8,
+        "dnssec_ok": false,
+        "duration_s": 4.998,
+        "errors": 0,
+        "label": "powerdns:5354 mysql-baseline mode=nxdomain zone=large.example.com.",
+        "label_depth": 1,
+        "late": 473,
+        "mode": "nxdomain",
+        "p50_ms": 4.713,
+        "p95_ms": 7.317,
+        "p999_ms": 11.26,
+        "p99_ms": 8.009,
+        "port": 5354,
+        "qname_kind": "unique",
+        "qtype": "A",
+        "rcodes": {
+          "3": 1000
+        },
+        "requested_rate": 200.0,
+        "sent": 1000,
+        "server": "127.0.0.1",
+        "target": "powerdns",
+        "timestamp": "2026-12-05T13:30:19Z",
+        "transport": "udp",
+        "type": "mysql-baseline-powerdns",
+        "zone": "large.example.com."
+      },
+      "reset_ok": true,
+      "reset_privilege_issue": false,
+      "skipped": false
+    },
+    "large_zone": {
+      "errors": 0,
+      "failed": false,
+      "path": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/large-zone.jsonl",
+      "repetitions": 5,
+      "runs": 15,
+      "skipped": false,
+      "targets": [
+        "powerdns",
+        "sql-reference",
+        "handler"
+      ]
+    },
+    "matrix": {
+      "failed": false,
+      "log_path": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/matrix-quick.log",
+      "path": "/Users/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/docs/profiling/results/20261205T132658Z/matrix-quick.jsonl",
+      "return_code": 0,
+      "skipped": false,
+      "summary": {
+        "base_planned_runs": 24,
+        "cache_mode": "off",
+        "cache_reset_configured": false,
+        "completed": 24000,
+        "dry_run": false,
+        "duration_s": 5.0,
+        "errors": 0,
+        "executed_runs": 24,
+        "failed": false,
+        "max_servfail_ratio": 0.001,
+        "planned_runs": 24,
+        "profile": "quick",
+        "rcodes": {
+          "0": 1251,
+          "3": 22749
+        },
+        "repetitions": 1,
+        "runs": 24,
+        "sent": 24000,
+        "server": "127.0.0.1",
+        "servfail": 0,
+        "servfail_ratio": 0.0,
+        "skipped_runs": 0,
+        "targets": [
+          "powerdns",
+          "sql-reference",
+          "handler"
+        ],
+        "type": "summary",
+        "warmup_seconds": 0.0,
+        "zone": "large.example.com."
+      }
+    }
+  },
+  "totals": {
+    "completed": 40000,
+    "errors": 0,
+    "rcodes": {
+      "0": 1251,
+      "3": 38749
+    },
+    "runs": 40,
+    "sent": 40000,
+    "servfail": 0,
+    "servfail_ratio": 0.0
+  }
+}

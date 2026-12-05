@@ -1,0 +1,17 @@
+[package]
+name = "handler-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+auth-storage = { path = "../auth-storage" }
+handler-protocol = { path = "../handler-protocol" }
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+domain.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "rt", "macros"] }
