@@ -5,7 +5,7 @@ generic-MySQL schema. The design goal is to improve unique-random-QNAME
 NXDOMAIN cost by moving resolution facts and zone discovery into a single
 bounded storage RPC instead of the PowerDNS Core / GSQLBackend path.
 
-Design document: `docs/inital_design/rust-mysql-auth-design-v4.md`
+Current implementation architecture: `docs/architecture.md`
 
 > Status: P1/P2, P3, P4, P5 presigned DNSSEC, and the P7 Name Index core are
 > implemented. The Rust data plane, SQL reference adapter, and C++ MySQL handler
@@ -402,7 +402,7 @@ scope is described in `SUPPORT.md`.
 ## Further reading
 
 - `docs/TODO.md` (roadmap, milestones, OSS publication gate)
-- `docs/inital_design/rust-mysql-auth-design-v4.md`
+- `docs/architecture.md` (current components, runtime modes, and data flows)
 - `docs/adr/0001-p0-version-pin.md`
 - `docs/adr/0002-p1-memory-engine.md`
 - `docs/adr/0003-handler-rpc-and-client.md`

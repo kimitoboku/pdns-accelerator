@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository.
 
 ## Read first
 
-1. `docs/inital_design/rust-mysql-auth-design-v4.md` (authoritative design/plan).
+1. `docs/architecture.md` (current implemented components and runtime flows).
 2. `docs/adr/0001`..`0009` (accepted decisions and open gates).
 3. `docs/TODO.md` (authoritative remaining work, milestones, and the OSS
    public-readiness gate).
@@ -15,8 +15,9 @@ Instructions for coding agents working in this repository.
    (evidence, deferred items, raw-data layout).
 5. `README.md` (current status and commands).
 
-The design document is a plan, not a claim that everything is implemented.
-Do not implement an unverified MySQL API by guessing.
+The architecture document describes the implemented state; it is not a claim
+that the remaining roadmap is complete. Do not implement an unverified MySQL API
+by guessing.
 
 ## Current milestone
 

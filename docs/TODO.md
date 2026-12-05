@@ -168,8 +168,10 @@ require the legal/license gate to pass before any binary or source release.
 - [x] Add `CONTRIBUTING.md` with build/test commands, ADR/commit expectations,
       and the no-false-claims rule.
 - [x] Add `CODE_OF_CONDUCT.md`, issue templates, and pull-request template.
-- [ ] Add architecture, deployment, operations, rollback, and limitations
-      pages; link ADRs and current status.
+- [x] Add an architecture page (`docs/architecture.md`) with current
+      components, runtime modes, data flows, and limitations.
+- [ ] Add deployment, operations, rollback, and limitations pages; link ADRs
+      and current status from each page.
 - [ ] Add an ADR index and a short "what is experimental" page.
 - [ ] Add benchmark methodology and clearly separate smoke data, evidence, and
       production claims.

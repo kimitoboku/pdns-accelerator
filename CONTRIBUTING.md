@@ -8,8 +8,8 @@ use, and explicit non-claims matter more than feature count.
 Read, in order:
 
 1. `AGENTS.md`
-2. `docs/TODO.md`
-3. `docs/inital_design/rust-mysql-auth-design-v4.md`
+2. `docs/architecture.md`
+3. `docs/TODO.md`
 4. the relevant ADR and profiling record
 5. `README.md`
 
