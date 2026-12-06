@@ -119,14 +119,16 @@ require the legal/license gate to pass before any binary or source release.
 
 ### Snapshot source and rebuild
 
-- [ ] Add a bounded full-snapshot builder from a dedicated read-only SQL
+- [x] Add a bounded full-snapshot builder from a dedicated read-only SQL
       connection (not the per-query handler protocol); record source generation
-      and build time. See ADR 0011.
-- [ ] Decide whether full builds scan all zones or use a control-plane export;
-      do not add an unbounded per-query scan.
+      and build time. Implemented in `p7-cdc` with bounds and GTID anchoring.
+- [x] Decide whether full builds scan all zones or use a control-plane export;
+      do not add an unbounded per-query scan. `p7-cdc` scans `domains`/`records`
+      on a dedicated control-plane connection with explicit bounds.
 - [ ] Measure snapshot memory, rebuild peak memory (double buffer), and rebuild
       duration for 1M/10M names.
-- [ ] Add restart/resync behavior and reject stale/corrupt snapshots.
+- [ ] Add restart/resync behavior and reject stale/corrupt snapshots beyond the
+      in-memory metadata validation.
 
 ### CDC and publication contract
 
@@ -136,9 +138,13 @@ require the legal/license gate to pass before any binary or source release.
       before implementation.
 - [x] Verify the MySQL 8.4.13 GTID/binlog APIs, privileges, event shapes, and
       retention behavior; see `docs/profiling/p7-mysql-gtid-spike.md`.
-- [ ] Implement gap-free handoff from full build to CDC.
-- [ ] Implement atomic publication; require writer quiescence or an external
-      barrier when immediate consistency is required (ADR 0011).
+- [ ] Implement gap-free handoff from full build to CDC. Snapshot/applier/
+      publication gate exist in `p7-cdc`; binlog transport and a live handoff are
+      missing.
+- [x] Implement the atomic publication gate: GTID coverage, schema fingerprint,
+      source/P0 match, and a strictly newer generation before the swap.
+- [ ] Require writer quiescence or an external barrier when immediate consistency
+      is required (ADR 0011).
 - [ ] Add configuration and schema checks for binlog-bypassing writes; document
       that complete detection is not possible (ADR 0011).
 - [ ] Disable the snapshot fast path on CDC lag, gap, schema change, or

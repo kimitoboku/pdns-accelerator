@@ -37,8 +37,17 @@ pre-release and does not yet have production support.
   `0600` private files, and builds the DNSKEY RRset.
 - Online-signing core modules: `SigningContext` with NSEC/NSEC3 proof material,
   a per-RRset RRSIG signer, a canonical-RRset-digest signature cache with
-  entry/byte bounds, and a pure KSK/ZSK/CSK rollover policy. Serving remains
-  `SERVFAIL`; engine/transport/server integration is pending.
+  entry/byte bounds, and a pure KSK/ZSK/CSK rollover policy.
+- Memory-only online signing through `auth-server --dnssec-key-bundle`: matching
+  zones are marked `OnlineSigning`, NSEC denial proofs and RRSIGs are attached,
+  and handler/SQL, NSEC3 proofs, referrals, missing keys, and signing errors stay
+  fail-closed.
+- Independent-validator DNSSEC conformance harness for presigned NSEC/NSEC3
+  zones (`tools/dnssec_conformance.sh`, 78 cases) with BIND `delv`, Unbound,
+  ldns `drill`, and Knot `kdig`.
+- `p7-cdc` control plane: GTID-set parsing/containment, schema fingerprint,
+  GTID-anchored consistent snapshot, ordered idempotent CDC applier, and an
+  atomic publication gate, with MySQL 8.4.13 integration tests.
 - MySQL 8.4.13 GTID/binlog spike with a reproducer, raw evidence, and verified
   API/privilege/event/retention behavior under
   `docs/profiling/p7-mysql-gtid-spike.md`.
@@ -52,9 +61,12 @@ pre-release and does not yet have production support.
 
 ### Deferred / not production-ready
 
-- Online DNSSEC signing and key rollover.
-- MySQL CDC/GTID handoff, automatic P7 publication barriers, signed proof
-  indexes, and handler 0-RPC.
+- Handler/SQL online signing, NSEC3 online proofs, and automatic rollover
+  rebuilds.
+- MySQL binlog transport, live CDC serving, automatic P7 publication barriers,
+  signed proof indexes, and handler 0-RPC.
+- NSEC3 Opt-Out, full recursive referral conformance, and non-ECDSA online
+  signing algorithms.
 - 10M-record measurements, PowerDNS call-graph profiling, full-mysqld
   sanitizers, 1h/72h soak evidence, and coverage-guided fuzzing.
 - The expanded remote CI run, release provenance, and the deferred

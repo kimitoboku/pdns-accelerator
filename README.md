@@ -51,7 +51,7 @@ Current implementation architecture: `docs/architecture.md`
 | PowerDNS SQL baseline | Harness implemented | `tools/mysql_baseline.sh` and `make profile-pdns`; SQL statement counts, not a call graph; see `docs/profiling/p4-powerdns-baseline.md` |
 | PowerDNS call-graph baseline | Not complete | compose provides PowerDNS 5.0.10; no call-graph/source-counter profile |
 | DNSSEC | Presigned + memory online signing implemented | Presigned RRSIG/NSEC/NSEC3 for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; `--dnssec-key-bundle` online-signs a memory zone with NSEC denial, a bounded signature cache, and fail-closed handling for handler/SQL, NSEC3, referrals, missing keys, and signing errors; ADR 0008 and ADR 0010 |
-| Name Index / CDC | Core implemented; CDC deferred | full-build immutable snapshot, reversed-label lookup, generation publication, and `auth-server --name-index` for memory; signed/unknown zones fall back; MySQL 8.4.13 GTID/binlog APIs and event shapes verified, but CDC and handler 0-RPC are not implemented; ADR 0009 and ADR 0011 |
+| Name Index / CDC | Core + control plane; binlog transport deferred | memory full-build snapshot/publication; `p7-cdc` adds GTID-anchored SQL snapshot, schema fingerprint, idempotent applier, and publication gate; MySQL 8.4.13 APIs/events verified, but binlog transport, serving wiring, barriers, and handler 0-RPC are not implemented; ADR 0009 and ADR 0011 |
 | Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
 | Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
 | Benchmarks / 72h soak | Harness + 5-rep 1M smoke | 1M 5-rep and quick-matrix evidence exist; 10M, production baseline, and 72h soak are deferred |
@@ -123,12 +123,13 @@ Current implementation architecture: `docs/architecture.md`
 - SQL and handler presigned proof paths materialize the zone's DNSSEC rows for
   signed zones; there is no dedicated proof index yet (P7).
 - P7 provides a full-build immutable snapshot and explicit publication API.
-  There is no MySQL CDC/GTID handoff, automatic publication barrier, external
-  writer detection, or handler 0-RPC path. ADR 0011 defines the GTID-anchored
-  contract and explicitly defers 0-RPC. The MySQL 8.4.13 API, privilege, event,
-  and retention behavior has been verified by a spike; CDC itself is not
-  implemented. Signed zones return `Unavailable` and fall back to the
-  authoritative backend. No general query cache exists.
+  `p7-cdc` adds the GTID-anchored SQL snapshot, schema fingerprint, ordered
+  idempotent applier, and publication gate. The MySQL binlog transport,
+  automatic publication barrier, external writer detection, serving wiring, and
+  handler 0-RPC path are not implemented. ADR 0011 defines the contract and
+  explicitly defers 0-RPC. The MySQL 8.4.13 API, privilege, event, and retention
+  behavior has been verified by a spike. Signed zones return `Unavailable` and
+  fall back to the authoritative backend. No general query cache exists.
 - CNAME/DNAME chains are not chased inside the server. Alias RRsets are returned.
 - `ANY` currently returns all RRsets at the name. RFC 8482 minimal-answer policy
   is still an open decision.
@@ -147,10 +148,11 @@ crates/
   auth-engine/       # pure resolution and response plan
   auth-storage/      # contract, memory adapter, zonefile/text RDATA parsing
   auth-storage/sql   # feature-gated SQL reference adapter
-  auth-dnssec/       # DNSSEC serving-mode readiness and proof policy (P5)
+  auth-dnssec/       # DNSSEC serving-mode readiness, online signing, key bundle
   handler-client/    # pooled UDS client and storage adapter
   handler-protocol/  # bounded RPC framing, HELLO/PING, RESOLVE_CONTEXT
   name-index/        # P7 immutable full-build snapshot and publication
+  p7-cdc/            # P7 snapshot/GTID/schema/applier/publication control plane
 mysql-plugin/adapter/ # C++ handler adapter, golden tests, fault probe
 tools/               # load generator, matrix, large-zone, baseline, soak, fuzz seeds
 fuzz/                # cargo-fuzz targets and seed corpus

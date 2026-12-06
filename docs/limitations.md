@@ -53,10 +53,12 @@ Not implemented or intentionally limited:
   the ADR 0007 reverse-name index when the optional migration is applied;
   otherwise a safe `records.domain_id` fallback scan remains.
 - P7 Name Index is a memory-only full-build snapshot with explicit generation
-  publication. There is no MySQL CDC/GTID handoff, automatic publication
-  barrier, external-writer detection, or handler 0-RPC path. ADR 0011 defines
-  the GTID-anchored contract, and the MySQL 8.4.13 API/privilege/event/retention
-  behavior has been verified by a spike; CDC and 0-RPC remain unimplemented.
+  publication. The `p7-cdc` control plane implements a GTID-anchored SQL
+  snapshot, schema fingerprint, ordered idempotent applier, and publication
+  gate, but it is not wired into serving and has no binlog transport. There is
+  no automatic publication barrier, external-writer detection, signed proof
+  index, or handler 0-RPC path. ADR 0011 defines the contract; the MySQL 8.4.13
+  API/privilege/event/retention behavior has been verified by a spike.
 - Signed zones are `Unavailable` to the Name Index and fall back to the
   authoritative backend.
 - No general query cache exists.

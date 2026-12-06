@@ -209,16 +209,19 @@ readiness-relevant; other failures become backend failures and ultimately
 
 Signed zones return `IndexLookup::Unavailable`; they fall back to the
 authoritative backend until a DNSSEC proof index exists. The current server only
-builds the snapshot from memory storage. A full build from SQL/handler data,
-MySQL CDC/GTID handoff, publication barriers, external-writer detection, and
-the handler 0-RPC path are not implemented.
+builds the snapshot from memory storage. A control-plane crate `p7-cdc` now
+provides a GTID-anchored consistent snapshot over the SQL schema, a schema
+fingerprint, an ordered idempotent CDC applier, and a publication gate. The
+server does not consume it yet, and the MySQL binlog transport, publication
+barrier, external-writer detection, signed proof index, and handler 0-RPC path
+are not implemented.
 
-ADR 0011 defines the future control-plane contract (GTID-anchored consistent
-snapshot, ordered idempotent ROW/FULL replay, schema-fingerprint invalidation,
-and opt-in bounded staleness) and explicitly defers handler 0-RPC. The MySQL
-8.4.13 API/privilege/event/retention behavior is verified in
-`docs/profiling/p7-mysql-gtid-spike.md`. The current P7 path remains an explicit
-full-build snapshot with no freshness guarantee.
+ADR 0011 defines the control-plane contract (GTID-anchored consistent snapshot,
+ordered idempotent ROW/FULL replay, schema-fingerprint invalidation, and opt-in
+bounded staleness) and explicitly defers handler 0-RPC. The MySQL 8.4.13
+API/privilege/event/retention behavior is verified in
+`docs/profiling/p7-mysql-gtid-spike.md`. The current serving path remains an
+explicit memory full-build snapshot with no freshness guarantee.
 
 ### 4.9 C++ MySQL handler adapter
 
@@ -557,7 +560,7 @@ yet. Metrics are intentionally aggregate-only.
 | DNSSEC readiness/online signing | `crates/auth-dnssec/src/lib.rs`, `service.rs`, `signing.rs` |
 | Handler frame/payload | `crates/handler-protocol/src/lib.rs`, `resolve.rs` |
 | Handler UDS client | `crates/handler-client/src/lib.rs` |
-| P7 snapshot/publication | `crates/name-index/src/lib.rs` |
+| P7 snapshot/publication | `crates/name-index/src/lib.rs`, `crates/p7-cdc/src` |
 | C++ plugin/threads | `mysql-plugin/adapter/src/plugin.cc` |
 | C++ MySQL reads | `mysql-plugin/adapter/src/mysql_reader.cc` |
 | C++ resolver/proofs | `mysql-plugin/adapter/src/resolver.cc` |
