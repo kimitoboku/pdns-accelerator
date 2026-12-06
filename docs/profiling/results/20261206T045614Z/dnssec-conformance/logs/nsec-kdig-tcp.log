@@ -1,0 +1,16 @@
+;; ->>HEADER<<- opcode: QUERY; status: NOERROR; id: 2467
+;; Flags: qr aa rd; QUERY: 1; ANSWER: 2; AUTHORITY: 0; ADDITIONAL: 1
+
+;; EDNS PSEUDOSECTION:
+;; Version: 0; flags: do; UDP size: 1232 B; ext-rcode: NOERROR
+
+;; QUESTION SECTION:
+;; www.dnssec.example. 		IN	A
+
+;; ANSWER SECTION:
+www.dnssec.example. 	300	IN	A	192.0.2.10
+www.dnssec.example. 	300	IN	RRSIG	A 13 3 300 20270105045616 20261206035616 37928 dnssec.example. Ks6u55thR8I3RgQLucYPBOO/dJIprbHqcRwRwRK/mB1/tDcFAXnNRbEWESzFiOYN4OhVT/h5Ecq9rTQXZLhQkg==
+
+;; Received 209 B
+;; Time 2026-12-06 04:56:24 UTC
+;; From 172.20.0.2@15353(TCP) in 0.3 ms

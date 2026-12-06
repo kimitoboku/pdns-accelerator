@@ -1,0 +1,9 @@
+;; resolution failed: ncache nxdomain
+; negative response, fully validated
+; missing.dnssec.example.	300	IN	\-ANY	;-$NXDOMAIN
+; mail.dnssec.example. RRSIG NSEC ...
+; mail.dnssec.example. NSEC ns1.dnssec.example. A RRSIG NSEC
+; dnssec.example. SOA ns1.dnssec.example. hostmaster.dnssec.example. 2026120601 3600 600 86400 300
+; dnssec.example. RRSIG SOA ...
+; dnssec.example. RRSIG NSEC ...
+; dnssec.example. NSEC alias.dnssec.example. A NS SOA MX TXT AAAA RRSIG NSEC DNSKEY

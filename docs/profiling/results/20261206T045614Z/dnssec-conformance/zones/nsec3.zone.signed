@@ -1,0 +1,82 @@
+dnssec.example.	3600	IN	SOA	ns1.dnssec.example. hostmaster.dnssec.example. 2026120601 3600 600 86400 3600
+dnssec.example.	3600	IN	RRSIG	SOA 13 2 3600 20270103045616 20261206045616 3821 dnssec.example. Vfe39br4ihFQjoo4OcLrAanfQQ9QWKFBhxVkXZLjh2XbS0SxidWVeWFUZE8N2nydtqhmRxZwqsOROUSpZQYKKg==
+dnssec.example.	3600	IN	A	192.0.2.1
+dnssec.example.	3600	IN	RRSIG	A 13 2 3600 20270103045616 20261206045616 3821 dnssec.example. GynbBqy0Tjkd4eC5Oy9U1zclIMj3g2cmQapJ87QHZMdkLCldj3yq/sZBVDPhV+aTrz4+Fo7/iYwE8279uS1muQ==
+dnssec.example.	3600	IN	NS	ns1.dnssec.example.
+dnssec.example.	3600	IN	NS	ns2.dnssec.example.
+dnssec.example.	3600	IN	RRSIG	NS 13 2 3600 20270103045616 20261206045616 3821 dnssec.example. vQz27wsSGPZNnspvAsU93FPD+AdfVRB7rwd58poq+SzB/NAQ02RT3raE/9TW4PtdnN6lxC+8LHaX6HX5vzZpYQ==
+dnssec.example.	3600	IN	MX	10 mail.dnssec.example.
+dnssec.example.	3600	IN	RRSIG	MX 13 2 3600 20270103045616 20261206045616 3821 dnssec.example. 5IBOEtcj7DxVu1dQGbtBoqsSqtX9t0T+AGyK+bTxU/70nhIdh70REmW96HVYNZO0HgKO3iiqqSovGRPhk2X/MA==
+dnssec.example.	3600	IN	TXT	"conformance"
+dnssec.example.	3600	IN	RRSIG	TXT 13 2 3600 20270103045616 20261206045616 3821 dnssec.example. wRiLmXqrgswxBzIREv6Cr3fZ2TTOTyWoX6O4t0MXoXinokaC4UVk28ixNAZU635heariih40DJqcbsd+unuqsg==
+dnssec.example.	3600	IN	AAAA	2001:db8::1
+dnssec.example.	3600	IN	RRSIG	AAAA 13 2 3600 20270103045616 20261206045616 3821 dnssec.example. /ThNUErUNhfOnZd0hdfzlOd5McugyIKgJg0ECxsFCEKUJ/MwqM1VSS8ySWQ0R1zFrxYbE9Js5ixjiwKC5drFaA==
+dnssec.example.	3600	IN	DNSKEY	256 3 13 MtHkXq1KEClgtRcOykBIqPe2ZNjto6fe2xfSCXZ6iVcmFkbAPl7upeT3ojjvnTQGlQzjGN278LXPS3xlLJsI9w== ;{id = 3821 (zsk), size = 256b}
+dnssec.example.	3600	IN	DNSKEY	257 3 13 rP9VSrG2maE3chEo+rf1BwidtfmNLVD6pLnM29d/rAzXwJKsAST2Ti7Rle/b7l7JR1D9RQh4+aDDZ9aJ1Qnnbw== ;{id = 6751 (ksk), size = 256b}
+dnssec.example.	3600	IN	RRSIG	DNSKEY 13 2 3600 20270103045616 20261206045616 6751 dnssec.example. wUJRnOeFXC02mygwKTFqFgOJ+CAUN+ep2IKTl3peBd/053m3YBgTEKyoa6DUsyPMF+4hjUqRfojBC7Od9D6uZw==
+dnssec.example.	3600	IN	NSEC3PARAM	1 0 0 aabbccdd 
+dnssec.example.	3600	IN	RRSIG	NSEC3PARAM 13 2 3600 20270103045616 20261206045616 3821 dnssec.example. dywalPRe/St0Z83js8tDcoAyig7gzn6egzUgnHPU1R0DB+MRhu2gBUb6xEOrgT/i6AiKR7w++kXIMUiUmVR4hA==
+ftn2c9k2229psk5k73i03bbn9gu2kglo.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  jl0kd1v1nt67mdoajsid1tpfa3jbrptj A NS SOA MX TXT AAAA RRSIG DNSKEY NSEC3PARAM 
+ftn2c9k2229psk5k73i03bbn9gu2kglo.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. /a/I4G+wNWMf3PFVYw8Sb8W/UxSqVFxyyNPJ77g5lq2Eqj1LLvGl1tTDwXhbvtgo9Ot45tdJzYm7MuAxNRHz8A==
+alias.dnssec.example.	3600	IN	CNAME	www.dnssec.example.
+alias.dnssec.example.	3600	IN	RRSIG	CNAME 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. tvhJnBEzOYoRW9Qyrjgag1cRSCVWf7XY1iDgfg4+CUGeyMr6wPSqMnk9dOdN1JNX09/uVMcTpNNI0LdEOmwhMA==
+vguen6c1r4g1mqnpa68h999dere1rt5v.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  0v5hq0fars0s3rtngs6rpnkfakf2ksg7 CNAME RRSIG 
+vguen6c1r4g1mqnpa68h999dere1rt5v.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. 6GNR0ekWNoHkML8WHJzicF9QUVvctTon1qbsnBppybayR5LqtTVyAZyMwwVtbEDWTP3BnK2bUMCmSE16zqfLzg==
+child.dnssec.example.	3600	IN	NS	ns.child.dnssec.example.
+child.dnssec.example.	3600	IN	DS	5290 13 2 54575895bd0312a80982f94db36f0dedb072464f886de33bdeb900d9b1ab486c
+child.dnssec.example.	3600	IN	RRSIG	DS 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. QrG6jeoucpyDUNrOfnFPaHN7vm8+wRE18dlKokf2OjKLgslt/VTHmhVvhCi9grzgo/SRD6qtB5qh37zTV6c5iQ==
+ckpfg6m167qkhjf84nc9i6ici80griui.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  dm8uqm226c0i65vlaap6bm2gplrkcgu8 NS DS RRSIG 
+ckpfg6m167qkhjf84nc9i6ici80griui.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. Nyl0RyujeOM3BEzNkmTrzcG+iyZgDUl0ip/OzdBDWF8mCUJ7PEHpQ/ZOwa4MhGoo1lvrWIig/ckEW+fKyJMHww==
+ns.child.dnssec.example.	3600	IN	A	192.0.2.60
+dname.dnssec.example.	3600	IN	DNAME	target.dnssec.example.
+dname.dnssec.example.	3600	IN	RRSIG	DNAME 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. +3NZm+414ZItP39q75Etw2WMdKW7yd2t4gTTogi/U0txdXz3v9P7W2HS1EhPzxct/49I+Ye54bnSG6cHmapJzg==
+6nf743696kpsj41a4chf33sson1ht6q5.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  9a5l02cbj340nl9014v5dv6f8s2u32ot DNAME RRSIG 
+6nf743696kpsj41a4chf33sson1ht6q5.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. Rzhh95nGVrDL7YedwHK7IkPPKRE7xeLvGtWWz5hmkwF0h4RWHM4fL2Af3kLDok/F+ABRTxknk5X+q20lNAx5CA==
+u2ep0ftt9228kui4d45g42757tuohcr9.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  vguen6c1r4g1mqnpa68h999dere1rt5v
+u2ep0ftt9228kui4d45g42757tuohcr9.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. bRjK6DdwdqcBaDscEVv2grBhXDWC8FA0B9N/4NMpSUDKG3gKsX2Mc+ERD6gt6vVsynOnnbNR//3gpCC2D7Ll6g==
+leaf.ent.dnssec.example.	3600	IN	A	192.0.2.88
+leaf.ent.dnssec.example.	3600	IN	RRSIG	A 13 4 3600 20270103045616 20261206045616 3821 dnssec.example. dJZt+00tBWGLy18CsJ4hHIyGLHdudCshCd9DGcJKtvNA/GOXBHtC1sYchiGkaeDjCy3TkiptwOEpUi2UZaZafA==
+jp2soduqh010a0afrq859qt5g2t6642i.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  mkq5cn3hp6unoqdn0t8k9u0rqjdi18i6 A RRSIG 
+jp2soduqh010a0afrq859qt5g2t6642i.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. 5rfG/jo/b7sOd9FkiOX4SfvFfcSPmvpyLVFtYbx3kq7Lc/ZHgHyf1V8rvWBJNZeIkzyRfPPj77Gsge4hZkHFMw==
+insecure.dnssec.example.	3600	IN	NS	ns.insecure.dnssec.example.
+5mnch3iaveg1vgr50baksqav6kn8q63b.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  6nf743696kpsj41a4chf33sson1ht6q5 NS 
+5mnch3iaveg1vgr50baksqav6kn8q63b.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. igmP9v39gLzFMrZhUNdB6MXkbrfM2ciwh8SFawYImq6lxanbmv7mee7Q7DKpstpVFniMdpCG8T00VJZJYm+Pmg==
+ns.insecure.dnssec.example.	3600	IN	A	192.0.2.61
+mail.dnssec.example.	3600	IN	A	192.0.2.25
+mail.dnssec.example.	3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. KFE5uMFT3Oj2FCRKMoSQxLuih77LGIQuHRIAVuxeeoPy0Qni+kSRdpy1g/i6j9xwgvOiZxTchaiIvAJHjITqJw==
+s158l67enhlgggbp5ko9l90a0boj3k9e.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  u2ep0ftt9228kui4d45g42757tuohcr9 A RRSIG 
+s158l67enhlgggbp5ko9l90a0boj3k9e.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. Y6bvvzz+li9zLFDHAF/yMkVkalYt4wUDKZ/ZDVEGHBGWNqmjRl7+8BB0MOwFAZLLZY6uGi1plFmjG8DlMj55GA==
+ns1.dnssec.example.	3600	IN	A	192.0.2.53
+ns1.dnssec.example.	3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. wmXk/kTCzNlhMH/fGOTCS99gv1X1rGY/1Qc6y9+FZn4FypYoQOq7ETelX5Sc4q2EbN3sSgjyW2hifz0/KAcjIA==
+mkq5cn3hp6unoqdn0t8k9u0rqjdi18i6.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  ok3tv4o02f5v8vchh5ogo1g5jn92adgo A RRSIG 
+mkq5cn3hp6unoqdn0t8k9u0rqjdi18i6.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. SZdgcIa+OOTLr7GBxf4lJcDj7yU5Uuy0z+yoOCFkMnz8bTe7we85NfsSstNexDzv7FC4yC6rQe76ge9UzWsrSA==
+ns2.dnssec.example.	3600	IN	A	192.0.2.54
+ns2.dnssec.example.	3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. HirUpnXVNrP1KtofsvWa7/slZWiWueZ4dy6oDgQDKszqxM46G4doP0sn9cOhSl8AaiN+aZaibGKwdb8ySEEl2w==
+9a5l02cbj340nl9014v5dv6f8s2u32ot.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  c1t8q0ds5o7oua5kcv34fjo2mef4govg A RRSIG 
+9a5l02cbj340nl9014v5dv6f8s2u32ot.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. HbbM1yPWv2p8p956McHqFB4pxatunhSXFdrEoT6zl/wJYc5yXbrM5em+J3/szehcjAv3XuEaxDCz0XKuM51MSA==
+target.dnssec.example.	3600	IN	A	192.0.2.42
+target.dnssec.example.	3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. 6AGmccagOKQyzFb5xVi1Wete2X+gGzAQIVbDJ5m9j+twtidANcJmNC9vlz7Nh6xam46sHJK9myXcBcb1qypulA==
+jl0kd1v1nt67mdoajsid1tpfa3jbrptj.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  jp2soduqh010a0afrq859qt5g2t6642i A RRSIG 
+jl0kd1v1nt67mdoajsid1tpfa3jbrptj.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. k4mEofLIeGoxkm4O9fgLK982YdBSsi0qyzQXoK07BbcGqtyJWFsjEUKM9d+irZxPQ3w9rAS5PugamPyg9HrHoA==
+*.target.dnssec.example.	3600	IN	A	192.0.2.77
+*.target.dnssec.example.	3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. vZV40cqkvRGlsKtv6pCD/bzvKax7xe+4Af+icDcDEiul5uaUJsvDztp3lz4NTPk4R75zpJGqKL1ghpikF27QYA==
+c1t8q0ds5o7oua5kcv34fjo2mef4govg.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  ckpfg6m167qkhjf84nc9i6ici80griui A RRSIG 
+c1t8q0ds5o7oua5kcv34fjo2mef4govg.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. Hg4mLenGqplCdaJ7+1qdEi6K4fUW4nz669NakFZsG8oLJmXXLb+RN2AprwNwOBdDDW8jU8EN3oL4gJ15KW2XeQ==
+txtonly.dnssec.example.	3600	IN	TXT	"only"
+txtonly.dnssec.example.	3600	IN	RRSIG	TXT 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. U4QKmPqini7o1wvJIVKWG8gTstJFg1Cko2C2mvWTb90aIXfO0XnFBV8KOEOAJXSQpht32GhQXfG351Z3fLEUrg==
+ra7j4vpjmiln296q81gd2at3h2in8et3.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  s158l67enhlgggbp5ko9l90a0boj3k9e TXT RRSIG 
+ra7j4vpjmiln296q81gd2at3h2in8et3.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. Mn1qMM9oN1YS2d2tn2G8QTvCkSNeOSB16h3iOKQwsfNu1agUYUWQe/ozUgt0omdPYy4McAgPlwD4nRaDg5mVHg==
+dm8uqm226c0i65vlaap6bm2gplrkcgu8.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  ftn2c9k2229psk5k73i03bbn9gu2kglo
+dm8uqm226c0i65vlaap6bm2gplrkcgu8.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. qJ+gAiazowk4Ap84RH3M60+/OdDU3L5GLu4Snb5niCeowdGMyDddOx2JxOa8Sf2aSbfxJ/mtw5No1UuENcHcbw==
+*.wild.dnssec.example.	3600	IN	A	192.0.2.99
+*.wild.dnssec.example.	3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. +mtO4B7SqLu9GxO6vqTpS2xVRMjtX/gBmnkdB+GP6//SeXJR2WNKkma2YJpxOWdCZFrmG8OOOjzV9WO+HJp8OQ==
+*.wild.dnssec.example.	3600	IN	TXT	"wild"
+*.wild.dnssec.example.	3600	IN	RRSIG	TXT 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. sVP4u9W9BKk64XvKg/b8/2IC53Lvg28cANNUmNW8YHGxUdf1wFVvCYWqNp9xRjjiImZ0ZVUnAy4muoqOsdlGsw==
+ok3tv4o02f5v8vchh5ogo1g5jn92adgo.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  ra7j4vpjmiln296q81gd2at3h2in8et3 A TXT RRSIG 
+ok3tv4o02f5v8vchh5ogo1g5jn92adgo.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. otY/OOWRD3jmm2qYtaqUWQssJ6GtuxUK3+QqK5zBsrqRbd7oJ5/7pVMxitNnj3yZrKKg3yQbKIEqr6Ta377iRA==
+www.dnssec.example.	3600	IN	A	192.0.2.10
+www.dnssec.example.	3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. D5tN04CoVtieHGSvGrUet9A9boLWXvijQPYpLdsOFNZujiq1+L/ntv4N5qeZm+3rmEF3CPIpLpmK8NKyblJ1LA==
+www.dnssec.example.	3600	IN	AAAA	2001:db8::10
+www.dnssec.example.	3600	IN	RRSIG	AAAA 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. Vp+Rz8tF43wAk3c+DjKtt/hf7KFkoRz1vWV7lnY1OSEkPTMoUdiZYl3/1NuubWYrIZd90lUUIPdm0V8NL+JNGQ==
+0v5hq0fars0s3rtngs6rpnkfakf2ksg7.dnssec.example.	3600	IN	NSEC3	1 0 0 aabbccdd  5mnch3iaveg1vgr50baksqav6kn8q63b A AAAA RRSIG 
+0v5hq0fars0s3rtngs6rpnkfakf2ksg7.dnssec.example.	3600	IN	RRSIG	NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. 1Mu2aZcFeOLBgFs0OHKuGc8q8hlgF/8dPC1fsNQSSyo0dUNrjfPMqoRrixnV9RTaHw2h8nZhwVXOfeyzYjIgLg==

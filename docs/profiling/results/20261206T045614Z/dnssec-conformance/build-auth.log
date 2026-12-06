@@ -1,0 +1,56 @@
+# docker build 2026-12-06T04:56:14Z
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.auth
+#1 transferring dockerfile: 527B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/rust:1.95-bookworm
+#2 DONE 0.7s
+
+#3 [internal] load metadata for docker.io/library/debian:bookworm-slim
+#3 DONE 0.7s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 108B done
+#4 DONE 0.0s
+
+#5 [stage-1 1/3] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+#5 resolve docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e 0.0s done
+#5 DONE 0.0s
+
+#6 [builder 1/5] FROM docker.io/library/rust:1.95-bookworm@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1
+#6 resolve docker.io/library/rust:1.95-bookworm@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 2.03kB done
+#7 DONE 0.0s
+
+#8 [builder 4/5] COPY crates ./crates
+#8 CACHED
+
+#9 [builder 2/5] WORKDIR /src
+#9 CACHED
+
+#10 [builder 5/5] RUN cargo build --locked --release -p auth-server --features sql
+#10 CACHED
+
+#11 [stage-1 2/3] RUN apt-get update     && apt-get install -y --no-install-recommends ca-certificates     && rm -rf /var/lib/apt/lists/*
+#11 CACHED
+
+#12 [builder 3/5] COPY Cargo.toml Cargo.lock versions.lock ./
+#12 CACHED
+
+#13 [stage-1 3/3] COPY --from=builder /src/target/release/auth-server /usr/local/bin/auth-server
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:af64468d94c9efab7843fcd64ef547782452dbc4440877a6efb15a34885afe66 done
+#14 exporting config sha256:1bfe8e7e60b0a245b6ee8396370b4ca22023a672e217102f4527fc66364b62a0 done
+#14 exporting attestation manifest sha256:8cac792141cd9f1a3bf42ff3a70806e94c1ce9f144a637d52bf41df0403e0aeb done
+#14 exporting manifest list sha256:64bd5ea1838e0861d7b5081e6502ad8d7d07dfed3eb47d5226453d2ec3bebf55 done
+#14 naming to docker.io/library/pdns-accelerator-auth:dnssec-conformance-807f036c40c2 done
+#14 unpacking to docker.io/library/pdns-accelerator-auth:dnssec-conformance-807f036c40c2 done
+#14 DONE 0.0s

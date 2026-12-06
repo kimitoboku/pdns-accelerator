@@ -294,6 +294,19 @@ The handler suite builds the MySQL 8.4.13 plugin and runs:
 make test-handler
 ```
 
+The P5 presigned DNSSEC conformance harness generates real NSEC and NSEC3
+zones, serves them from the memory `--zone-file` backend in disposable
+containers, and validates them with BIND `delv`, Unbound `unbound-host`, and ldns
+`drill`. It also checks a deliberately unsigned record in a signed zone returns
+`SERVFAIL`. It is local Docker evidence, not a production-resolver claim:
+
+```sh
+make dnssec-conformance
+```
+
+See `docs/profiling/p5-dnssec-conformance.md` for the verified/unverified table
+and `docs/profiling/results/<timestamp>/dnssec-conformance/` for raw logs.
+
 The ADR 0007 fallback can be checked without replaying the whole suite. This
 drops `name_reversed`/`domain_id_name_reversed` from the disposable handler DB,
 probes ENT and unique-NXDOMAIN, verifies `descendant_fallback_scans>0` with

@@ -1,0 +1,5 @@
+; fully validated
+alias.dnssec.example.	300	IN	CNAME	www.dnssec.example.
+alias.dnssec.example.	300	IN	RRSIG	CNAME 13 3 300 20270105045616 20261206035616 37928 dnssec.example. jtzcXAOl5dOreW7bxe/kzgSfxph6qFP56BGO1yDHa6mk5TdJbgqK/mO4 OnPYAscQcVWylu/qH2wRWA5mCMKKPg==
+www.dnssec.example.	300	IN	A	192.0.2.10
+www.dnssec.example.	300	IN	RRSIG	A 13 3 300 20270105045616 20261206035616 37928 dnssec.example. Ks6u55thR8I3RgQLucYPBOO/dJIprbHqcRwRwRK/mB1/tDcFAXnNRbEW ESzFiOYN4OhVT/h5Ecq9rTQXZLhQkg==

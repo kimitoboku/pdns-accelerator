@@ -1,0 +1,14 @@
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 9475
+;; flags: qr; QUERY: 1, ANSWER: 0, AUTHORITY: 3, ADDITIONAL: 2
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags: do; udp: 1232
+;; AUTHORITY SECTION:
+insecure.dnssec.example. 3600	IN	NS	ns.insecure.dnssec.example.
+5mnch3iaveg1vgr50baksqav6kn8q63b.dnssec.example. 3600 IN NSEC3 1 0 0 AABBCCDD 6NF743696KPSJ41A4CHF33SSON1HT6Q5 NS
+5mnch3iaveg1vgr50baksqav6kn8q63b.dnssec.example. 3600 IN RRSIG NSEC3 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. igmP9v39gLzFMrZhUNdB6MXkbrfM2ciwh8SFawYImq6lxanbmv7mee7Q 7DKpstpVFniMdpCG8T00VJZJYm+Pmg==
+
+;; ADDITIONAL SECTION:
+ns.insecure.dnssec.example. 3600 IN	A	192.0.2.61
+

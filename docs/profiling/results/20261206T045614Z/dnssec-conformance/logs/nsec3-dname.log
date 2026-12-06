@@ -1,0 +1,5 @@
+; fully validated
+bot.dname.dnssec.example. 3600	IN	DNAME	target.dnssec.example.
+bot.dname.dnssec.example. 3600	IN	RRSIG	DNAME 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. +3NZm+414ZItP39q75Etw2WMdKW7yd2t4gTTogi/U0txdXz3v9P7W2HS 1EhPzxct/49I+Ye54bnSG6cHmapJzg==
+bot.target.dnssec.example. 3600	IN	A	192.0.2.77
+bot.target.dnssec.example. 3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. vZV40cqkvRGlsKtv6pCD/bzvKax7xe+4Af+icDcDEiul5uaUJsvDztp3 lz4NTPk4R75zpJGqKL1ghpikF27QYA==

@@ -1,0 +1,11 @@
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 25908
+;; flags: qr aa rd; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
+;; WARNING: recursion requested but not available
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+;; ANSWER SECTION:
+dnssec.example.		300	IN	DNSKEY	256 3 13 n9NVOysYSlBpWb9X8BjYNnRweIbMk3CgZivdMsWX5OU5DjPhm9RIoUgT WE+Pt1qQijJ0QE/UygAimmXUeGcnbg==
+dnssec.example.		300	IN	DNSKEY	257 3 13 YrqN8MzMIV99BBQljVdtCpPiR86iN2BKg9FhN+nKtC+qoBtw5By26QkD ru6VxOKjW5Ejq+MmrCL25s+uIbTbSQ==
+

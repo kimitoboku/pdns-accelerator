@@ -1,0 +1,32 @@
+; DNSSEC conformance fixture: NSEC3, signed with ldns-signzone.
+; The harness appends a DS record for child.dnssec.example. before signing.
+; The whole zone uses one TTL so the signed RRSIG RRset at the apex is
+; TTL-consistent. BIND dnssec-signzone emits NSEC3PARAM with TTL 0, which
+; creates a mixed-TTL RRSIG RRset that the memory zonefile adapter rejects.
+$ORIGIN dnssec.example.
+$TTL 3600
+@ IN SOA ns1 hostmaster 2026120601 3600 600 86400 3600
+@ IN NS ns1
+@ IN NS ns2
+@ IN A 192.0.2.1
+@ IN AAAA 2001:db8::1
+@ IN MX 10 mail
+@ IN TXT "conformance"
+ns1 IN A 192.0.2.53
+ns2 IN A 192.0.2.54
+mail IN A 192.0.2.25
+www IN A 192.0.2.10
+www IN AAAA 2001:db8::10
+txtonly IN TXT "only"
+alias IN CNAME www
+*.wild IN A 192.0.2.99
+*.wild IN TXT "wild"
+dname IN DNAME target
+target IN A 192.0.2.42
+*.target IN A 192.0.2.77
+leaf.ent IN A 192.0.2.88
+child IN NS ns.child
+ns.child IN A 192.0.2.60
+insecure IN NS ns.insecure
+ns.insecure IN A 192.0.2.61
+child.dnssec.example.	IN	DS	5290 13 2 54575895bd0312a80982f94db36f0dedb072464f886de33bdeb900d9b1ab486c
