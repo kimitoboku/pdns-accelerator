@@ -63,10 +63,23 @@ pre-release and does not yet have production support.
   C++ handler across zones, record counts, and NXDOMAIN ratios
   (`docs/profiling/p6-backend-benchmark.md`).
 
+- P7 continuous CDC serving: `p7-cdc` adds an idempotent `MysqlbinlogTail`,
+  `CdcRuntime` (full build, catch-up, publication, lag/gap/DDL invalidation,
+  automatic rebuild), `CdcIndex` with authoritative fallback, quiescence and
+  readiness status, and `auth-server --cdc-url` (feature `cdc`). MySQL 8.4.13
+  integration covers continuous updates, quiet ticks, DDL recovery, retention
+  gaps, and serving.
+- 1M/10M full-snapshot build measurement (`p7-cdc` `snapshot_bench` example)
+  and the `docs/profiling/p7-snapshot-rebuild.md` evidence record.
+
 ### Changed
 
 - Fixed `--disable-tcp` so the UDP listener remains active instead of exiting
   immediately with the placeholder TCP task.
+- P7 is no longer described as a memory-only snapshot: the accepted ADR 0011
+  scope now includes continuous tailing and serving publication with fallback.
+  External barriers, persisted snapshots, signed proof indexes, and handler
+  0-RPC remain deferred.
 
 - Removed the TCP peer-IP field from the debug log to keep the no-source-IP
   logging invariant.
@@ -77,12 +90,13 @@ pre-release and does not yet have production support.
 
 - Handler/SQL online signing, NSEC3 online proofs, and automatic rollover
   rebuilds.
-- MySQL binlog transport, live CDC serving, automatic P7 publication barriers,
-  signed proof indexes, and handler 0-RPC. The one-shot transport exists, but
-  continuous tailing and serving publication do not.
+- External CDC barriers, persisted snapshots, signed proof indexes, and handler
+  0-RPC. Continuous tailing and serving publication exist; these remaining
+  items do not.
 - NSEC3 Opt-Out, full recursive referral conformance, and non-ECDSA online
   signing algorithms.
-- 10M-record measurements, PowerDNS call-graph profiling, full-mysqld
+- 10M DNS-serving measurements (the 10M build memory is measured), PowerDNS
+  call-graph profiling, full-mysqld
   sanitizers, 1h/72h soak evidence, and coverage-guided fuzzing.
 - The expanded remote CI run, release provenance, and the deferred
   MySQL/PowerDNS legal/license review.

@@ -1,0 +1,58 @@
+== host ==
+Linux sparkunn 6.17.0-1014-nvidia #14-Ubuntu SMP PREEMPT_DYNAMIC Tue Mar 17 19:01:40 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+Architecture:                            aarch64
+CPU op-mode(s):                          64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  20
+On-line CPU(s) list:                     0-19
+Vendor ID:                               ARM
+Model name:                              Cortex-X925
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      10
+Socket(s):                               1
+Stepping:                                r0p1
+Frequency boost:                         disabled
+CPU(s) scaling MHz:                      100%
+CPU max MHz:                             3900.0000
+CPU min MHz:                             1378.0000
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svepmull svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv afp wfxt
+Model name:                              Cortex-A725
+Model:                                   1
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        13Gi        80Gi       2.3Mi        28Gi       108Gi
+Swap:           15Gi          0B        15Gi
+== git ==
+57309f7 perf(bench): add saturation storage-backend comparison
+ M .github/workflows/ci.yml
+ M AGENTS.md
+ M CHANGELOG.md
+ M Cargo.lock
+ M README.md
+ M crates/auth-server/Cargo.toml
+ M crates/auth-server/src/main.rs
+ M crates/p7-cdc/Cargo.toml
+ M crates/p7-cdc/src/binlog.rs
+ M crates/p7-cdc/src/error.rs
+ M crates/p7-cdc/src/lib.rs
+ M crates/p7-cdc/src/publish.rs
+ M deploy/Dockerfile.auth
+ M deploy/README.md
+ M deploy/docker-compose.yml
+ M docs/TODO.md
+ M docs/adr/0009-p7-name-index.md
+ M docs/adr/0011-p7-cdc-publication-contract.md
+ M docs/adr/README.md
+ M docs/architecture.md
+== images ==
+pdns-accelerator-handler:latest sha256:7100957400b02eb346c8850338d96a33f1643fbb673f07c3ddbbc7aa1a24b27a
+pdns-mysql-handler:8.4.13 sha256:9852f1c69c0c51901899cfd0cb76a5aacfd4396b57ea4bd24120eec11a2af40a
+pdns-bench-dnsperf:24.04 sha256:11a2c2a2b5598fb8a57c5a41cc0e9df2faadb87e24cda335b363686982b82d33
+pdns-accelerator-auth:dnssec-conformance-cf897f724ac3 sha256:0b81ff891fec65631e526c86a3ab399c3f71f3e25aa993c49b0b3a0bfdd6915c
+pdns-accelerator-auth:dnssec-conformance-06d3e8a88bda sha256:1b0adaef70773513df4a01c324630ac67ffb676ff40658190dec029cbf6e79d6
+pdns-dnssec-conformance-tools:24.04 sha256:28617c562081e326800299072b4fe11de0f9ddbf5cb33418b0c22814c93326e6
+pdns-accelerator-auth:dnssec-test sha256:961c32fcb20a04e653c52910caa3e19d38f5339000ace7838c5b46c5e117d231
+pdns-accelerator-auth:dnssec-conformance-807f036c40c2 sha256:f225c70bd52ec23d03a9d7fa558efe08d6431f0d8e397617636253c99d1db09f
+mysql:8.4.13 sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+powerdns/pdns-auth-50:5.0.10 sha256:cdfeac364469d41adc908e20c605a544e97ed9bf1401735705671fc9456a29c7

@@ -57,14 +57,18 @@ Not implemented or intentionally limited:
 - P4 positive lookups use candidate-name index seeks. Descendant/ENT checks use
   the ADR 0007 reverse-name index when the optional migration is applied;
   otherwise a safe `records.domain_id` fallback scan remains.
-- P7 Name Index is a memory-only full-build snapshot with explicit generation
-  publication. The `p7-cdc` control plane implements a GTID-anchored SQL
-  snapshot, schema fingerprint, ordered idempotent applier, publication gate,
-  and a one-shot `mysqlbinlog`/`mysql_common` transport. Continuous tailing,
-  serving wiring, automatic publication barriers, external-writer detection,
-  signed proof indexes, and handler 0-RPC are not implemented. ADR 0011 defines
-  the contract; the MySQL 8.4.13 API/privilege/event/retention behavior has been
-  verified by a spike.
+- P7 Name Index has two forms:
+  - `--name-index` is a one-shot memory full-build snapshot with explicit
+    generation publication.
+  - `--cdc-url` (feature `cdc`) runs a GTID-anchored SQL snapshot, continuous
+    `mysqlbinlog`/`mysql_common` tail, ordered idempotent applier, automatic
+    rebuild, and serving through `CdcIndex` with a health gate and authoritative
+    fallback.
+  A cooperative external barrier, persisted snapshots, external-writer
+  detection, signed proof indexes, and handler 0-RPC are not implemented.
+  ADR 0011 defines the contract; the MySQL 8.4.13
+  API/privilege/event/retention behavior has been verified by a spike. See
+  `docs/p7-cdc.md`.
 - The memory backend's zone selection is a linear scan over the loaded zones.
   It is fast for a few zones but falls to ~124k QPS at 1000 zones on the
   benchmark host; the P7 name index uses a suffix-keyed map and stays flat.
@@ -94,11 +98,12 @@ Not implemented or intentionally limited:
 ## Evidence gaps
 
 The repository contains a 5-repetition 1M-record large-zone capture, a quick
-benchmark matrix, a one-host 1k-1M-record / 1-1000-zone saturation comparison,
-and SQL statement counters. It does **not** contain:
+benchmark matrix, a one-host 1k-1M-record / 1-1000-zone saturation comparison, a
+1M/10M full-build snapshot memory/duration measurement, and SQL statement
+counters. It does **not** contain:
 
-- a 10M-record run, cold/warm-cache matrix, full matrix, or fixed-offered-rate
-  latency curves;
+- a 10M DNS-serving run, cold/warm-cache matrix, full matrix, or
+  fixed-offered-rate latency curves;
 - a PowerDNS call-graph/source-counter profile;
 - a full-mysqld+plugin ASan/UBSan build;
 - a coverage-guided fuzz campaign;

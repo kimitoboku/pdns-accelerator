@@ -900,13 +900,13 @@ struct ServerState {
 }
 
 fn read_server_state(conn: &mut Conn) -> CdcResult<ServerState> {
-    let row: Option<(u8, String, String, String, String, String)> = conn
+    let row: Option<(u8, String, String, String, String, String, String)> = conn
         .query_first(
             "SELECT @@log_bin, @@binlog_format, @@binlog_row_image, @@gtid_mode, \
-                    @@enforce_gtid_consistency, @@binlog_row_metadata",
+                    @@enforce_gtid_consistency, @@binlog_row_metadata, @@binlog_checksum",
         )
         .map_err(|err| CdcError::Backend(err.to_string()))?;
-    let Some((log_bin, format, row_image, gtid_mode, enforce, row_metadata)) = row else {
+    let Some((log_bin, format, row_image, gtid_mode, enforce, row_metadata, checksum)) = row else {
         return Err(CdcError::Backend(
             "source did not return its binlog configuration".to_string(),
         ));
@@ -944,6 +944,11 @@ fn read_server_state(conn: &mut Conn) -> CdcResult<ServerState> {
     {
         return Err(CdcError::Configuration(format!(
             "binlog_row_metadata is {row_metadata:?}, MINIMAL or FULL is required"
+        )));
+    }
+    if !checksum.eq_ignore_ascii_case("CRC32") {
+        return Err(CdcError::Configuration(format!(
+            "binlog_checksum is {checksum:?}, CRC32 is required"
         )));
     }
 

@@ -1,6 +1,6 @@
 # ADR 0009: P7 immutable name index and publication
 
-Status: Accepted (P7 core full-build/publish; MySQL CDC and handler fast path deferred)
+Status: Accepted (P7 core full-build/publish; continuous CDC serving added by ADR 0011; external barrier/persisted snapshot/signed proof index/handler 0-RPC open)
 
 ## Context
 
@@ -33,9 +33,10 @@ and must not answer signed zones without a proof index.
     controlled.
 - `auth-server --name-index` builds `Generation(1)` from the memory zone and
   serves through `IndexedStorage<MemoryStorage>` with `Authoritative` policy.
-  Handler/SQL-backed snapshots are not wired yet.
-- No MySQL binlog/GTID CDC, no automatic publication barrier, no external-writer
-  detection, and no handler 0-RPC path are implemented in this change. Those
+  ADR 0011 adds the SQL-backed `--cdc-url` mode: a full build, continuous
+  binlog tail, publication gate, and `CdcIndex` fallback.
+- No cooperative external barrier, persisted snapshot, external-writer
+  detection, signed proof index, or handler 0-RPC path is implemented. Those
   remain required before production claims.
 
 ## Tests
@@ -53,7 +54,8 @@ and must not answer signed zones without a proof index.
 ## Consequences
 
 - The P7 index core is usable as a safe full-build accelerator and publication
-  API, but production MySQL CDC/publication remains open.
+  API. ADR 0011 implements continuous MySQL CDC/publication with fallback;
+  external barriers, persisted snapshots, and signed proof indexes remain open.
 - Signed zones and unknown zones still take the authoritative DB/handler path.
 - Memory use is one immutable copy of indexed zone names/RRsets per published
   generation; rebuilds require a second copy during construction.

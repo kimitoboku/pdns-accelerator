@@ -69,6 +69,13 @@ dig @127.0.0.1 -p 5355 host.dname.example.com A
 
 `pdns-accelerator` runs `auth-server --mysql-url ... --features sql`. The SQL
 adapter is a comparison/reference path, not a production fallback.
+
+The P7 CDC serving mode is opt-in and experimental. Build the image with
+`AUTH_FEATURES=cdc` (for example
+`AUTH_FEATURES=cdc docker compose -f deploy/docker-compose.yml build pdns-accelerator`),
+then run it with `--cdc-url ... --cdc-mysqlbinlog ... --cdc-status-file ...`.
+The compose file does not include a `mysqlbinlog` sidecar; `tools/test-binlog.sh`
+shows the disposable test wiring. See `docs/p7-cdc.md`.
 `pdns-accelerator-handler` runs `auth-server --handler-socket
 /run/pdns/handler.sock` against the C++ adapter with the P4 candidate-name and
 reverse-name suffix-index read path. Set `PDNS_HANDLER_STATS_INTERVAL=N` before

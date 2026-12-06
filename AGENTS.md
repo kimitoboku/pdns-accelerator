@@ -65,10 +65,13 @@ by guessing.
 - P7 Name Index core is implemented under ADR 0009: a full-build immutable
   snapshot, reversed-label exact/ENT/cut/DNAME/wildcard lookup, explicit
   generation publication, and `IndexedStorage` fallback policies. Signed zones
-  return `Unavailable`; continuous CDC tailing, automatic publication barriers,
-  signed proof indexes, and a handler 0-RPC path are not implemented. ADR 0011
-  defines the GTID-anchored CDC/publication contract and explicitly defers
-  0-RPC; the MySQL 8.4.13 API/privilege/event/retention behavior is verified in
+  return `Unavailable`. `auth-server --cdc-url` (feature `cdc`) adds a
+  continuous GTID/binlog tail, ordered idempotent apply, publication gate,
+  lag/gap/DDL health gating, automatic rebuild, and `CdcIndex` fallback; see
+  `docs/p7-cdc.md`. Cooperative external barriers, persisted snapshots, signed
+  proof indexes, and a handler 0-RPC path remain open. ADR 0011 defines the
+  contract and explicitly defers 0-RPC; the MySQL 8.4.13
+  API/privilege/event/retention behavior is verified in
   `docs/profiling/p7-mysql-gtid-spike.md`.
 - A 5-repetition 1M-record evidence capture, quick benchmark matrix, fallback
   tests, fuzz harness/seed corpus, PowerDNS SQL statement-count baseline, and a
@@ -95,7 +98,8 @@ individual ADRs or profiling notes.
 - The OSS gate requires root license/notice files, `SECURITY.md`,
   `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, remote CI, dependency/license audit,
   release provenance, and explicit experimental limitations.
-- OSS publication does not imply P5 online signing, P7 CDC/handler 0-RPC, or P6
+- OSS publication does not imply P5 online signing, P7 external
+  barriers/persisted snapshots/signed proof indexes/handler 0-RPC, or P6
   production evidence is complete.
 
 ## Commands
@@ -141,8 +145,10 @@ implemented but were not run here. `make fuzz-seeds` regenerates seeds;
 `make ci-check` is the local CI-equivalent check. The base GitHub Actions
 workflow has run on `main`; the expanded SQL/C++/MSRV/license/secret jobs still
 need a remote run. `cargo run -p auth-server -- --name-index` builds a P7
-generation-1 snapshot over the memory zone; it is intentionally not wired to
-handler/SQL.
+generation-1 snapshot over the memory zone; `cargo run -p auth-server --features
+cdc -- --cdc-url mysql://...` runs the continuous SQL/binlog path. CDC
+integration is `tools/test-binlog.sh`; snapshot memory/rebuild evidence is
+`docs/profiling/p7-snapshot-rebuild.md`.
 
 SQL reference differential:
 
@@ -339,7 +345,9 @@ Keep these boundaries; they are the point of the project.
 - Name Index changes: keep `cargo test -p name-index` green, differential
   against `MemoryStorage` for exact/ENT/wildcard/delegation/DNAME/DS/child
   zones, verify signed zones return `Unavailable`, and reject stale generations.
-  Do not claim CDC, handler 0-RPC, or production snapshot freshness.
+  CDC changes must keep `tools/test-binlog.sh` green (continuous tail, DDL,
+  retention gap, auth-server serving) and must not claim an external barrier,
+  persisted snapshot, handler 0-RPC, or production freshness.
 - Normalise ordering in differential tests; do not normalise RCODE, AA, TC,
   negative TTL, or section semantics.
 
@@ -392,10 +400,10 @@ checks.
   online proofs, automatic rollover rebuilds, NSEC3 Opt-Out, and non-13
   algorithms remain open.
 - P7 Name Index core is implemented (full-build snapshot, generation publish,
-  memory-only server flag). `p7-cdc` adds the control-plane snapshot/GTID/
-  applier/publication gate and a one-shot binlog transport. Continuous tailing,
-  publication barriers, external-writer detection, signed-zone proof indexes,
-  handler 0-RPC, and production stale-snapshot guarantees remain open.
+  memory-only `--name-index`, continuous `--cdc-url` with tail/applier/
+  publication/health/rebuild). Cooperative external barriers, persisted
+  snapshots, external-writer detection, signed-zone proof indexes, handler
+  0-RPC, and production stale-snapshot guarantees remain open.
 - The SQL backend is reference/test only and must not become a production
   fallback or bypass the handler path.
 - CNAME/DNAME are not chased in-server.

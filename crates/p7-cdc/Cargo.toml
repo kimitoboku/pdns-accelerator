@@ -12,9 +12,13 @@ default = []
 # Keep it off the default workspace build so the 1.87 MSRV baseline stays valid.
 sql = ["dep:mysql"]
 # The binlog transport reuses the MySQL connection for position/log metadata and
-# adds the pure-Rust binlog decoder. It is one-shot catch-up only; continuous
-# tailing is a documented follow-up.
+# adds the pure-Rust binlog decoder. `tail` re-opens it from the last applied
+# GTID for continuous catch-up; `runtime` adds the serving/publication loop.
 binlog = ["sql", "dep:mysql_common"]
+
+[[example]]
+name = "snapshot_bench"
+required-features = ["sql"]
 
 [dependencies]
 auth-storage = { path = "../auth-storage" }

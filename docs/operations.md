@@ -11,12 +11,16 @@ failover guarantee, or supported upgrade path. See `docs/limitations.md`.
 | Zonefile | `cargo run -p auth-server -- --zone-file ./example.zone --origin example.com. --zone-id 1` | One memory zone | Fixture experiments |
 | Zone directory | `cargo run -p auth-server -- --zone-dir ./zones` | One memory zone per `*.zone` file | Multi-zone memory experiments |
 | Online signing | `cargo run -p auth-server -- --zone-file ./example.zone --dnssec-key-bundle /path/to/keys` | Memory zone + ADR 0010 signing context | Memory-only NSEC online-signing evaluation |
-| Name Index | `cargo run -p auth-server -- --name-index` | Memory zone + P7 snapshot | P7 evaluation only |
+| Name Index | `cargo run -p auth-server -- --name-index` | Memory zone + P7 snapshot | P7 one-shot evaluation only |
+| CDC name index | `cargo run -p auth-server --features cdc -- --cdc-url mysql://...` | `CdcIndex` + continuous P7 snapshot/CDC | Experimental P7 serving; see `docs/p7-cdc.md` |
 | Handler | `cargo run -p auth-server -- --handler-socket /run/pdns/handler.sock` | C++ MySQL plugin over UDS | P3/P4/P5 comparison |
 | SQL reference | `cargo run -p auth-server --features sql -- --mysql-url mysql://...` | Rust MySQL client | Comparison/testing only |
 
 The SQL reference mode is **not** a production fallback. The supported
-data-plane boundary is the handler protocol over UDS.
+data-plane boundary is the handler protocol over UDS. The CDC mode is an
+optional experimental accelerator: it requires an external `mysqlbinlog`,
+uses the handler or SQL adapter as fallback, and never serves a signed zone
+from the index. See `docs/p7-cdc.md`.
 
 ## Configuration
 
@@ -33,6 +37,17 @@ CLI flags have environment equivalents:
 | `--handler-socket` | `AUTH_HANDLER_SOCKET` | none |
 | `--handler-connections` | `AUTH_HANDLER_CONNECTIONS` | `1` |
 | `--mysql-url` | `AUTH_MYSQL_URL` | none |
+| `--cdc-url` | `AUTH_CDC_URL` | none |
+| `--cdc-binlog-dir` | `AUTH_CDC_BINLOG_DIR` | temp `/pdns-cdc-binlog` |
+| `--cdc-mysqlbinlog` | `AUTH_CDC_MYSQLBINLOG` | `mysqlbinlog` |
+| `--cdc-poll-ms` | `AUTH_CDC_POLL_MS` | `1000` |
+| `--cdc-publish-ms` | `AUTH_CDC_PUBLISH_MS` | `5000` |
+| `--cdc-retry-ms` | `AUTH_CDC_RETRY_MS` | `5000` |
+| `--cdc-max-lag` | `AUTH_CDC_MAX_LAG` | `1000` |
+| `--cdc-require-quiescence` | `AUTH_CDC_REQUIRE_QUIESCENCE` | false |
+| `--cdc-quiescence-ms` | `AUTH_CDC_QUIESCENCE_MS` | `100` |
+| `--cdc-status-file` | `AUTH_CDC_STATUS_FILE` | none |
+| `--cdc-keep-binlogs` | `AUTH_CDC_KEEP_BINLOGS` | false |
 | `--name-index` | `AUTH_NAME_INDEX` | false |
 | `--dnssec-key-bundle` | `AUTH_DNSSEC_KEY_BUNDLE` | none |
 

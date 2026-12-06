@@ -29,8 +29,18 @@ ROOT_PW="${P7_BINLOG_TEST_ROOT_PASSWORD:-p7-binlog-root}"
 
 SRC="pdns-binlog-it-src-$$"
 HELPER="pdns-binlog-it-tools-$$"
+SERVER_PID=""
+SERVER_DB=""
 
 cleanup() {
+  if [[ -n "$SERVER_PID" ]]; then
+    kill "$SERVER_PID" >/dev/null 2>&1 || true
+    wait "$SERVER_PID" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "$SERVER_DB" ]]; then
+    docker exec -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot \
+      -e "DROP DATABASE IF EXISTS \`$SERVER_DB\`" >/dev/null 2>&1 || true
+  fi
   if [[ "$KEEP" == "1" ]]; then
     printf '\ntest-binlog: keeping containers %s %s and %s\n' "$SRC" "$HELPER" "$WORK_DIR" >&2
   else
@@ -54,6 +64,7 @@ note() {
 [[ "$WORK_DIR" == /* ]] || die "P7_BINLOG_TEST_DIR must be an absolute path"
 command -v docker >/dev/null 2>&1 || die "docker is not installed"
 docker version >/dev/null 2>&1 || die "docker daemon is unavailable"
+command -v dig >/dev/null 2>&1 || die "dig is required for the auth-server CDC serving smoke"
 if ! command -v cargo >/dev/null 2>&1 && [[ -f "$HOME/.cargo/env" ]]; then
   # shellcheck disable=SC1091
   source "$HOME/.cargo/env"
@@ -137,13 +148,104 @@ docker exec -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot -N -B -e \
   "SELECT VERSION(), @@log_bin, @@binlog_format, @@binlog_row_image, @@gtid_mode, @@enforce_gtid_consistency, @@binlog_row_metadata" \
   | tee "$WORK_DIR/server-config.txt"
 
-note "run p7-cdc binlog integration test"
+note "run p7-cdc binlog integration tests"
 (
   cd "$REPO_ROOT"
   TEST_MYSQL_URL="mysql://root:${ROOT_PW}@127.0.0.1:${PORT}" \
   TEST_MYSQLBINLOG="$WORK_DIR/mysqlbinlog" \
   TEST_BINLOG_DIR="$WORK_DIR" \
-    cargo test -p p7-cdc --features binlog --test binlog_mysql -- --nocapture
+    cargo test -p p7-cdc --features binlog \
+      --test binlog_mysql --test cdc_pipeline_mysql -- \
+      --nocapture --test-threads=1
 )
 
-note "P7 binlog integration passed"
+note "run auth-server CDC serving smoke"
+SERVER_PORT="${P7_CDC_SERVER_PORT:-15353}"
+SERVER_DB="p7_server_$$"
+STATUS="$WORK_DIR/server-status.txt"
+SERVER_LOG="$WORK_DIR/server.log"
+docker exec -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot \
+  -e "CREATE DATABASE \`$SERVER_DB\` CHARACTER SET utf8mb4"
+docker exec -i -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot "$SERVER_DB" \
+  < "$REPO_ROOT/deploy/mysql/init/01-schema.sql"
+docker exec -i -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot "$SERVER_DB" \
+  < "$REPO_ROOT/deploy/mysql/init/03-p4-name-reversed.sql"
+docker exec -i -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot "$SERVER_DB" <<'SQL'
+INSERT INTO domains (id, name, type) VALUES (1, 'example.com', 'NATIVE');
+INSERT INTO records
+  (domain_id, name, `type`, content, ttl, prio, disabled, auth) VALUES
+  (1, 'example.com', 'SOA', 'ns1.example.com. hostmaster.example.com. 1 7200 3600 1209600 300', 3600, 0, 0, 1),
+  (1, 'example.com', 'NS', 'ns1.example.com.', 3600, 0, 0, 1),
+  (1, 'ns1.example.com', 'A', '192.0.2.53', 3600, 0, 0, 1),
+  (1, 'www.example.com', 'A', '192.0.2.1', 300, 0, 0, 1);
+SQL
+
+cargo build -p auth-server --features cdc >/dev/null
+(
+  cd "$REPO_ROOT"
+  exec target/debug/auth-server \
+    --listen "127.0.0.1:$SERVER_PORT" \
+    --cdc-url "mysql://root:${ROOT_PW}@127.0.0.1:${PORT}/${SERVER_DB}" \
+    --cdc-mysqlbinlog "$WORK_DIR/mysqlbinlog" \
+    --cdc-binlog-dir "$WORK_DIR/server-binlog" \
+    --cdc-status-file "$STATUS" \
+    --cdc-poll-ms 100 --cdc-publish-ms 100 --cdc-retry-ms 1500 \
+    --cdc-max-lag 100 --disable-tcp
+) >"$SERVER_LOG" 2>&1 &
+SERVER_PID=$!
+
+wait_status() {
+  local key="$1" value="$2" timeout="${3:-20}"
+  for _ in $(seq 1 $((timeout * 10))); do
+    if [[ -f "$STATUS" ]] && grep -q "^${key}=${value}$" "$STATUS"; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  die "status ${key}=${value} not observed; see $SERVER_LOG"
+}
+
+wait_generation() {
+  local minimum="$1" timeout="${2:-20}"
+  for _ in $(seq 1 $((timeout * 10))); do
+    if [[ -f "$STATUS" ]]; then
+      local generation
+      generation=$(sed -n 's/^generation=//p' "$STATUS" | head -1)
+      if [[ "$generation" =~ ^[0-9]+$ ]] && (( generation >= minimum )); then
+        return 0
+      fi
+    fi
+    sleep 0.1
+  done
+  die "generation >= ${minimum} not observed; see $SERVER_LOG"
+}
+
+dig_answer() {
+  dig +time=1 +tries=1 +short @127.0.0.1 -p "$SERVER_PORT" "$1" A | head -1
+}
+
+wait_status state active 30
+[[ "$(dig_answer www.example.com)" == "192.0.2.1" ]] \
+  || die "initial CDC index answer was not 192.0.2.1"
+
+docker exec -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot "$SERVER_DB" -e \
+  "UPDATE records SET content='192.0.2.99' WHERE domain_id=1 AND name='www.example.com'"
+wait_generation 2 20
+wait_status state active 10
+[[ "$(dig_answer www.example.com)" == "192.0.2.99" ]] \
+  || die "continuous CDC answer was not 192.0.2.99"
+
+docker exec -e MYSQL_PWD="$ROOT_PW" "$SRC" mysql -uroot "$SERVER_DB" -e \
+  "ALTER TABLE records ADD COLUMN server_marker INT NULL"
+wait_status state invalidated 20
+# The authoritative SQL fallback must still answer while the index is disabled.
+[[ "$(dig_answer www.example.com)" == "192.0.2.99" ]] \
+  || die "fallback answer after DDL was not 192.0.2.99"
+wait_status state active 30
+wait_generation 3 30
+[[ "$(dig_answer www.example.com)" == "192.0.2.99" ]] \
+  || die "rebuilt CDC answer was not 192.0.2.99"
+if grep -qi 'password' "$SERVER_LOG"; then
+  die "auth-server CDC log contains a password-like field"
+fi
+note "P7 binlog integration and auth-server CDC serving passed"

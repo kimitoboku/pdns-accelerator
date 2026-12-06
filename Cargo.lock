@@ -110,6 +110,7 @@ dependencies = [
  "domain",
  "handler-client",
  "name-index",
+ "p7-cdc",
  "tokio",
  "tracing",
  "tracing-subscriber",

@@ -4,7 +4,12 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock versions.lock ./
 COPY crates ./crates
 
-RUN cargo build --locked --release -p auth-server --features sql
+# `sql` keeps the compose comparison image unchanged. Build with
+# `--build-arg AUTH_FEATURES=cdc` (cdc implies sql) for the P7 CDC serving path;
+# that deployment must also provide a matching mysqlbinlog via
+# `--cdc-mysqlbinlog`.
+ARG AUTH_FEATURES=sql
+RUN cargo build --locked --release -p auth-server --features "${AUTH_FEATURES}"
 
 FROM debian:bookworm-slim
 RUN apt-get update \

@@ -37,8 +37,14 @@ pub struct Publisher {
 impl Publisher {
     pub fn new(policy: IndexPolicy) -> Self {
         let empty = NameIndexSnapshot::build(Generation(0), Vec::new());
+        Self::with_index(PublishedNameIndex::new(empty, policy))
+    }
+
+    /// Wraps an existing published index. The first candidate must still be
+    /// strictly newer than that index's generation.
+    pub fn with_index(index: PublishedNameIndex) -> Self {
         Self {
-            index: PublishedNameIndex::new(empty, policy),
+            index,
             current: None,
         }
     }
@@ -150,8 +156,11 @@ mod tests {
     use crate::row::BuildBounds;
     use crate::test_support::{domain, record, schema, signed_records, soa};
     use auth_storage::{Name, Rtype};
-    use name_index::NameIndex;
+    use name_index::{IndexLookup, NameIndex};
     use std::str::FromStr;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Barrier};
+    use std::thread;
     use std::time::{Duration, UNIX_EPOCH};
 
     const UUID: &str = "5a3b6b75-f12d-11f1-a174-a66001aa3c8a";
@@ -175,15 +184,23 @@ mod tests {
     }
 
     fn zones() -> Vec<ZoneSnapshot> {
+        zones_with("192.0.2.1")
+    }
+
+    fn zones_with(address: &str) -> Vec<ZoneSnapshot> {
         build_zones(
             &[domain(1, "example.com")],
             &[
                 soa(1, 1),
-                record(2, 1, "www.example.com", Some("A"), "192.0.2.1"),
+                record(2, 1, "www.example.com", Some("A"), address),
             ],
             &BuildBounds::default(),
         )
         .unwrap()
+    }
+
+    fn candidate_for(generation: u64, address: &str) -> PublicationCandidate {
+        PublicationCandidate::new(metadata(generation), zones_with(address))
     }
 
     fn state() -> CdcState {
@@ -213,6 +230,77 @@ mod tests {
             publisher.current_metadata().unwrap().target_gtid,
             Some(applied)
         );
+    }
+
+    #[test]
+    fn concurrent_readers_never_mix_generations() {
+        let mut publisher = Publisher::new(IndexPolicy::FallbackOnMiss);
+        let applied = GtidSet::parse(&format!("{UUID}:1-8")).unwrap();
+        publisher
+            .publish(
+                candidate_for(1, "192.0.2.1"),
+                &applied,
+                schema(true).fingerprint(),
+            )
+            .unwrap();
+        let index = publisher.index().clone();
+        let barrier = Arc::new(Barrier::new(5));
+        let stop = Arc::new(AtomicBool::new(false));
+        let readers: Vec<_> = (0..4)
+            .map(|_| {
+                let index = index.clone();
+                let barrier = Arc::clone(&barrier);
+                let stop = Arc::clone(&stop);
+                thread::spawn(move || {
+                    barrier.wait();
+                    let name = Name::from_str("www.example.com.").unwrap();
+                    let mut seen = 0u64;
+                    while !stop.load(Ordering::Relaxed) {
+                        let IndexLookup::Hit(hit) = index.lookup(&name, Rtype::A) else {
+                            panic!("expected a hit");
+                        };
+                        let address = hit
+                            .facts
+                            .rrsets
+                            .iter()
+                            .find(|rrset| rrset.rtype() == Rtype::A)
+                            .and_then(|rrset| rrset.data.first())
+                            .map(ToString::to_string)
+                            .expect("A record");
+                        match hit.generation.0 {
+                            1 => assert_eq!(address, "192.0.2.1"),
+                            2 => assert_eq!(address, "192.0.2.2"),
+                            other => panic!("unexpected generation {other}"),
+                        }
+                        seen += 1;
+                    }
+                    assert!(seen > 0, "reader did not observe a lookup");
+                })
+            })
+            .collect();
+
+        barrier.wait();
+        thread::sleep(Duration::from_millis(10));
+        publisher
+            .publish(
+                candidate_for(2, "192.0.2.2"),
+                &applied,
+                schema(true).fingerprint(),
+            )
+            .unwrap();
+        thread::sleep(Duration::from_millis(10));
+        stop.store(true, Ordering::Relaxed);
+        for reader in readers {
+            reader.join().unwrap();
+        }
+        assert_eq!(publisher.current_generation(), Generation(2));
+        let IndexLookup::Hit(hit) = publisher
+            .index()
+            .lookup(&Name::from_str("www.example.com.").unwrap(), Rtype::A)
+        else {
+            panic!("expected final hit");
+        };
+        assert_eq!(hit.generation, Generation(2));
     }
 
     #[test]

@@ -18,5 +18,6 @@ dnssec-p5 = "presigned NSEC/NSEC3 serving; memory-only online signing with NSEC 
 dnssec-p5-adr = "docs/adr/0008-p5-presigned-dnssec.md"
 mysql-plugin-nsec3-crypto = "system libcrypto (OpenSSL EVP SHA-1)"
 
-p7-name-index = "immutable full-build snapshot + explicit generation publication; CDC/handler 0-RPC deferred"
+p7-name-index = "immutable full-build snapshot + explicit generation publication + continuous CDC serving behind auth-server --cdc-url (feature cdc); external barriers, persisted snapshots, signed proof indexes, and handler 0-RPC deferred"
 p7-name-index-adr = "docs/adr/0009-p7-name-index.md"
+p7-cdc = "mysqlbinlog 8.4.13 + mysql_common 0.37.3; ROW/FULL/GTID; features sql/binlog; continuous tail and serving runtime"

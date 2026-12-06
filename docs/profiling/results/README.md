@@ -23,6 +23,15 @@ performance or production-resolver capture. See
 `20261206T051021Z/dnssec-conformance/` adds the memory online-signing cases
 (`--dnssec-key-bundle`, NSEC denial). See `docs/profiling/p5-online-conformance.md`.
 
+The `20261206T074812Z/p7-cdc/` directory contains the successful
+`tools/test-binlog.sh` run: one-shot transport, continuous tail, DDL recovery,
+retention-gap resync, and the `auth-server --cdc-url` serving smoke with
+fallback. See `docs/p7-cdc.md`.
+
+The `20261206T073316Z/p7-snapshot/` directory contains the 1M/10M full-build
+snapshot memory and duration measurement. It is control-plane evidence, not DNS
+serving performance; see `docs/profiling/p7-snapshot-rebuild.md`.
+
 The `20261206T064540Z/dns-backends/` directory is a one-host saturation
 comparison of PowerDNS 5.0.10 gmysql, the memory backend, the P7 name index,
 the SQL reference adapter, and the C++ handler. It covers 1-1000 zones,

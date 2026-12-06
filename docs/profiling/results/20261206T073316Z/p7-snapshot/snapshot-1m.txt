@@ -1,0 +1,6 @@
+    Finished `release` profile [optimized] target(s) in 0.04s
+     Running `target/release/examples/snapshot_bench`
+baseline_rss_kb=2948 iterations=2 started_at_ms=1796542526469
+iteration=1 generation=1 zones=1 domains=1 records=1000003 build_ms=3999 rss_kb=1159724 hwm_kb=1171284
+iteration=2 generation=2 zones=1 domains=1 records=1000003 build_ms=4295 rss_kb=1807008 hwm_kb=1807008
+peak_rss_kb=1807008 peak_hwm_kb=1807008 held_snapshots=2 finished_at_ms=1796542534817

@@ -142,7 +142,7 @@ These are marked deferred rather than claimed complete.
 | PowerDNS call-graph/source counters | macOS Docker lacks the perf/eBPF/source-instrumentation setup; SQL baseline is not a call graph | `docs/profiling/p4-powerdns-baseline.md` |
 | Expanded GitHub Actions execution | Base workflow ran on `main` (2026-12-05); SQL/C++/MSRV/license/secret jobs need a remote run | `.github/workflows/ci.yml` |
 | P5 DNSSEC conformance/online signing | Presigned NSEC/NSEC3 and memory NSEC online signing pass independent-validator conformance (78 + 38 cases); handler/SQL online signing, NSEC3 online proofs, rollover automation, NSEC3 Opt-Out, and non-13 algorithms remain open. ADR 0010 records the key boundary and signing model | `docs/profiling/p5-dnssec-conformance.md`, `docs/profiling/p5-online-conformance.md`, `crates/auth-dnssec`, ADR 0008, ADR 0010 |
-| P7 MySQL CDC / handler 0-RPC | Full-build immutable snapshot + explicit generation publication exist; API/privilege/event/retention shapes are verified in the 8.4.13 spike; CDC handoff, automatic barriers, signed proof index, and handler fast path are open. ADR 0011 defines the contract and defers 0-RPC | `crates/name-index`, ADR 0009, ADR 0011, `docs/profiling/p7-mysql-gtid-spike.md`, `auth-server --name-index` |
+| P7 external barrier / persisted snapshot / handler 0-RPC | Full-build snapshot, generation publication, continuous CDC tail, serving publication, automatic rebuild, retention-gap resync, readiness status, and `auth-server --cdc-url` exist. Cooperative external barriers, persisted snapshots, signed proof indexes, and handler 0-RPC remain open (0-RPC is deferred by ADR 0011). 1M/10M build memory is measured | `crates/name-index`, `crates/p7-cdc`, ADR 0009, ADR 0011, `docs/p7-cdc.md`, `docs/profiling/p7-snapshot-rebuild.md`, `tools/test-binlog.sh` |
 
 ## Commands
 
@@ -160,7 +160,8 @@ make test-sql-legacy
 PDNS_FALLBACK_TEST_CONFIRM=1 make test-handler-fallback
 ```
 
-Do not claim a 10M, 72h, call-graph, full-mysqld-sanitizer, full P5
-(online signing/conformance), or full P7 (CDC/handler 0-RPC) result until the
-corresponding deferred item is actually executed. Presigned P5 serving and the
-P7 full-build snapshot/publication core are implemented and tested.
+Do not claim a 10M DNS-serving, 72h, call-graph, full-mysqld-sanitizer, full P5
+(online signing/conformance), or full P7 (external barrier/persisted
+snapshot/handler 0-RPC) result until the corresponding deferred item is actually
+executed. Presigned P5 serving and the P7 full-build snapshot/publication plus
+continuous CDC serving scope are implemented and tested.

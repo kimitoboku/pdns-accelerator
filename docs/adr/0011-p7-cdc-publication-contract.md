@@ -1,7 +1,9 @@
 # ADR 0011: P7 snapshot, CDC, and publication contract
 
-Status: Accepted (contract defined; CDC and handler 0-RPC are not implemented).
-The current P7 serving path remains an explicit full-build snapshot only.
+Status: Accepted; continuous CDC tail and serving publication are implemented
+(2026-12-06). The P7 fast path remains opt-in and falls back to the authoritative
+backend. Cooperative external barriers, persisted snapshots, signed proof
+indexes, and handler 0-RPC remain open; 0-RPC is explicitly deferred below.
 
 ## Context
 
@@ -31,11 +33,12 @@ The deployment model must be assumed:
 - The CDC reader is a separate control-plane component from the serving path.
   It may initially run in the `auth-server` process behind an explicit feature,
   but it owns its own MySQL connection and never serves a query.
-- A one-shot catch-up transport is implemented in `p7-cdc` (`binlog` feature):
-  it invokes external `mysqlbinlog --read-from-remote-server --raw` and parses
-  the raw files with `mysql_common::binlog::EventStreamReader`. Continuous
-  `--stop-never` tailing, serving publication wiring, and an external barrier
-  remain open.
+- The binlog transport is implemented in `p7-cdc` (`binlog` feature): it
+  invokes external `mysqlbinlog --read-from-remote-server --raw` and parses the
+  raw files with `mysql_common::binlog::EventStreamReader`. The continuous
+  tail re-opens from the last applied GTID on each poll; `auth-server --cdc-url`
+  wires publication into `CdcIndex`. Byte-position resume and a cooperative
+  external barrier remain open.
 - No PowerDNS table or schema is extended or modified. Publication metadata is
   kept with the in-memory generation, not in a new SQL table.
 
@@ -50,14 +53,15 @@ Required server configuration:
   generated-column status come from the schema fingerprint, not event metadata
 - `gtid_mode = ON`
 - `enforce_gtid_consistency = ON`
+- `binlog_checksum = CRC32`
 - binlog retention longer than the maximum rebuild + catch-up window
 
 A configuration mismatch disables CDC and the authoritative fast path. It must
 not silently degrade.
 
 The MySQL 8.4.13 API/privilege/event-shape part of this contract was verified by
-`docs/profiling/p7-mysql-gtid-spike.md`. Before implementation, use those
-observed facts rather than assumptions:
+`docs/profiling/p7-mysql-gtid-spike.md`. The implementation uses those observed
+facts rather than assumptions:
 
 - `SELECT @@GLOBAL.gtid_executed` works without a special privilege.
 - `SHOW BINARY LOG STATUS`, `SHOW BINARY LOGS`, `SHOW REPLICA STATUS`,
@@ -217,16 +221,20 @@ marked invalid and serving falls back.
 
 API/privilege/event-shape facts are already covered by
 `docs/profiling/p7-mysql-gtid-spike.md`; the one-shot transport is covered by
-`crates/p7-cdc/tests/binlog_mysql.rs` and `tools/test-binlog.sh`. The remaining
-integration tests above (continuous tailing, serving publication, barriers,
-freshness) are not.
+`crates/p7-cdc/tests/binlog_mysql.rs`. `crates/p7-cdc/tests/cdc_pipeline_mysql.rs`
+and `tools/test-binlog.sh` cover continuous tailing, bootstrap/publication,
+quiet ticks, DDL invalidation/rebuild, retention-gap resync, and an
+`auth-server --cdc-url` serving smoke with fallback. Concurrent publication
+boundaries are covered by
+`publish::tests::concurrent_readers_never_mix_generations`. A cooperative
+external barrier and production freshness proof remain open.
 
 ## Consequences
 
-- P7 remains an opt-in full-build accelerator. No production freshness or
-  0-RPC claim is made.
-- CDC is blocked on a verified MySQL 8.4.13 spike and on operating ROW/FULL/GTID
-  binlogs.
+- P7 remains an opt-in accelerator. No production freshness or 0-RPC claim is
+  made.
+- CDC requires operating ROW/FULL/GTID binlogs and an external `mysqlbinlog`;
+  the MySQL 8.4.13 behavior is verified by the spike.
 - The PowerDNS schema stays compatible; publication metadata is not persisted in
   a new table.
 - A strict-consistency deployment requires writer cooperation or quiescence,

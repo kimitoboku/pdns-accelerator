@@ -15,10 +15,11 @@ Current implementation architecture: `docs/architecture.md`
 > 1M-record smoke and a one-host saturation comparison have been run. P5 serves
 > presigned RRSIG/NSEC/NSEC3 data and
 > can online-sign memory zones with an explicit key bundle (NSEC denial).
-> P7 provides a full-build immutable name index and explicit generation
-> publication; MySQL CDC and the handler 0-RPC path are deferred. PowerDNS
-> call-graph baseline, 10M-record tuning, handler/SQL online signing, CDC, and
-> production benchmarks are not complete. Overall remaining work and the OSS
+> P7 provides a full-build immutable name index with explicit generation
+> publication and an experimental continuous CDC serving mode (`--cdc-url`,
+> feature `cdc`); external barriers, persisted snapshots, and the handler 0-RPC
+> path are deferred. PowerDNS call-graph baseline, 10M serving tuning,
+> handler/SQL online signing, and production benchmarks are not complete. Overall remaining work and the OSS
 > public-readiness gate are in `docs/TODO.md`; deferred P6/P5/P7 evidence is in
 > `docs/profiling/p6-hardening.md`. This is not production-ready.
 
@@ -28,6 +29,8 @@ Current implementation architecture: `docs/architecture.md`
 - `docs/operations.md` — runtime modes, configuration, rollback, and failure behavior.
 - `docs/limitations.md` — experimental scope and known gaps.
 - `docs/benchmarking.md` — smoke/evidence/production distinctions and harnesses.
+- `docs/p7-cdc.md` — P7 CDC serving, freshness, fallback, status, and runbook.
+- `docs/profiling/p7-snapshot-rebuild.md` — 1M/10M snapshot memory and rebuild measurement.
 - `docs/project.md` — maintainership, support, versioning, and release cadence.
 - `docs/adr/README.md` — architecture decision index.
 - `docs/TODO.md` — authoritative remaining work and OSS gate.
@@ -52,11 +55,11 @@ Current implementation architecture: `docs/architecture.md`
 | PowerDNS SQL baseline | Harness implemented | `tools/mysql_baseline.sh` and `make profile-pdns`; SQL statement counts, not a call graph; see `docs/profiling/p4-powerdns-baseline.md` |
 | PowerDNS call-graph baseline | Not complete | compose provides PowerDNS 5.0.10; no call-graph/source-counter profile |
 | DNSSEC | Presigned + memory online signing implemented | Presigned RRSIG/NSEC/NSEC3 for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; `--dnssec-key-bundle` online-signs a memory zone with NSEC denial, a bounded signature cache, and fail-closed handling for handler/SQL, NSEC3, referrals, missing keys, and signing errors; independent-validator harness covers presigned NSEC/NSEC3 plus the memory NSEC online slice; ADR 0008 and ADR 0010 |
-| Name Index / CDC | Core + control plane + one-shot binlog | memory full-build snapshot/publication; `p7-cdc` adds GTID-anchored SQL snapshot, schema fingerprint, idempotent applier, publication gate, and a one-shot `mysqlbinlog`/`mysql_common` transport; continuous tailing, serving wiring, barriers, and handler 0-RPC remain open; ADR 0009 and ADR 0011 |
+| Name Index / CDC | Core + continuous CDC serving | memory full-build snapshot/publication; `auth-server --cdc-url` runs a GTID-anchored SQL snapshot, continuous `mysqlbinlog`/`mysql_common` tail, ordered idempotent applier, publication gate, automatic rebuild, and `CdcIndex` fallback with lag/gap/DDL gating; external barriers, persisted snapshots, signed proof indexes, and handler 0-RPC remain open; ADR 0009, ADR 0011, and `docs/p7-cdc.md` |
 | Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
 | Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
-| Benchmarks / 72h soak | Harness + 1M saturation comparison | 1M 5-rep offered-rate smoke, quick matrix, and a one-host 1k-1M-record / 1-1000-zone / 0-100% NXDOMAIN saturation comparison exist; 10M, fixed-rate latency curves, production baseline, call graph, and 72h soak are deferred. See `docs/profiling/p6-backend-benchmark.md` |
-| Deferred P6/P5/P7 | Marked | 10M, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, expanded remote CI run, handler/SQL online signing, NSEC3 online proofs, rollover automation, MySQL CDC/handler 0-RPC |
+| Benchmarks / 72h soak | Harness + 1M saturation comparison | 1M 5-rep offered-rate smoke, quick matrix, and a one-host 1k-1M-record / 1-1000-zone / 0-100% NXDOMAIN saturation comparison exist; 10M DNS serving, fixed-rate latency curves, production baseline, call graph, and 72h soak are deferred. See `docs/profiling/p6-backend-benchmark.md` |
+| Deferred P6/P5/P7 | Marked | 10M DNS serving, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, expanded remote CI run, handler/SQL online signing, NSEC3 online proofs, rollover automation, external CDC barrier/persisted snapshot/handler 0-RPC |
 
 ## What works now
 
@@ -123,12 +126,13 @@ Current implementation architecture: `docs/architecture.md`
   `--mysql-url`, and `--name-index`.
 - SQL and handler presigned proof paths materialize the zone's DNSSEC rows for
   signed zones; there is no dedicated proof index yet (P7).
-- P7 provides a full-build immutable snapshot and explicit publication API.
-  `p7-cdc` adds the GTID-anchored SQL snapshot, schema fingerprint, ordered
-  idempotent applier, publication gate, and a one-shot `mysqlbinlog`/
-  `mysql_common` transport. Continuous tailing, automatic publication barrier,
-  external writer detection, serving wiring, and handler 0-RPC are not
-  implemented. ADR 0011 defines the contract and explicitly defers 0-RPC. The
+- P7 provides a full-build immutable snapshot, explicit publication, and a
+  continuous CDC serving mode (`--cdc-url`, feature `cdc`) with authoritative
+  fallback. `p7-cdc` adds the GTID-anchored SQL snapshot, schema fingerprint,
+  ordered idempotent applier, publication gate, continuous `mysqlbinlog`/
+  `mysql_common` tail, automatic rebuild, and health-gated `CdcIndex`. External
+  barriers, persisted snapshots, signed proof indexes, and handler 0-RPC remain
+  open; ADR 0011 defines the contract and explicitly defers 0-RPC. The
   MySQL 8.4.13 API, privilege, event, and retention behavior has been verified
   by a spike. Signed zones return `Unavailable` and fall back to the
   authoritative backend. No general query cache exists.
@@ -207,6 +211,17 @@ cargo run -p auth-server -- \
   --zone-dir ./zones
 ```
 
+Run the experimental continuous P7 CDC path (requires an external
+`mysqlbinlog`; see `docs/p7-cdc.md`):
+
+```sh
+cargo run -p auth-server --features cdc -- \
+  --listen 127.0.0.1:5353 \
+  --cdc-url 'mysql://user:pass@127.0.0.1:3306/pdns' \
+  --cdc-mysqlbinlog /usr/local/bin/mysqlbinlog \
+  --cdc-status-file /tmp/pdns-cdc-status
+```
+
 ### `auth-server` options
 
 | Option | Environment | Default | Meaning |
@@ -221,6 +236,7 @@ cargo run -p auth-server -- \
 | `--handler-connections` | `AUTH_HANDLER_CONNECTIONS` | `1` | pooled handler RPC connections |
 | `--mysql-url` | `AUTH_MYSQL_URL` | unset | SQL reference adapter (`--features sql` builds only) |
 | `--name-index` | `AUTH_NAME_INDEX` | `false` | build P7 generation 1 over the memory zone (not handler/SQL) |
+| `--cdc-url` | `AUTH_CDC_URL` | unset | continuous P7 CDC name index (`--features cdc`); see `docs/p7-cdc.md` |
 | `--dnssec-key-bundle` | `AUTH_DNSSEC_KEY_BUNDLE` | unset | memory-only online signing from an ADR 0010 key bundle (NSEC denial; rejected with handler/SQL/name-index) |
 
 ## Memory online signing
@@ -365,8 +381,13 @@ TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3306/pdns_test \
 tools/test-binlog.sh
 ```
 
-The binlog transport is one-shot catch-up (`mysqlbinlog` + `mysql_common`), not
-continuous tailing; serving publication and handler 0-RPC remain open.
+`tools/test-binlog.sh` provisions a disposable MySQL 8.4.13 source and a
+matching `mysqlbinlog` helper. It runs the one-shot transport test, the
+continuous tail/bootstrap-publication/DDL/retention-gap tests, and an
+`auth-server --cdc-url` serving smoke with SQL fallback. External barriers,
+persisted snapshots, signed proof indexes, and handler 0-RPC remain open; see
+`docs/p7-cdc.md`. The 1M/10M snapshot memory and rebuild measurement is in
+`docs/profiling/p7-snapshot-rebuild.md`.
 
 The ADR 0007 fallback can be checked without replaying the whole suite. This
 drops `name_reversed`/`domain_id_name_reversed` from the disposable handler DB,
@@ -415,7 +436,7 @@ depth, DO=0/1, qname distributions, NXDOMAIN ratios, concurrency, and rate.
 `make fuzz-check` compiles the fuzz targets; `make fuzz` needs cargo-fuzz and
 nightly.
 
-The default workspace has 176 Rust unit/integration tests; the `sql` feature
+The default workspace has 183 Rust unit/integration tests; the `sql` feature
 adds candidate-zone, reverse-name, DNSSEC differential, legacy-fallback, and P7
 CDC snapshot cases. The SQL differential and P7 CDC MySQL tests are skipped
 unless `TEST_MYSQL_URL` is set. The binlog transport has a separate disposable
@@ -458,11 +479,12 @@ remaining evidence and production hardening are:
    execution, 72h soak, and a coverage-guided fuzz campaign (P6). CI exists but
    has not run on GitHub yet.
 4. Online DNSSEC signing beyond the memory/NSEC slice (handler/SQL signing,
-   NSEC3 online proofs, rollover automation, resolver conformance) and the
-   P7 Name Index CDC/publication production path. The full-build snapshot and
-   explicit generation API exist under ADR 0009; presigned DNSSEC is implemented
-   under ADR 0008, while independent validating-resolver and NSEC3 Opt-Out
-   fixtures remain conformance work.
+   NSEC3 online proofs, rollover automation, resolver conformance). The P7
+   full-build snapshot, explicit generation API, and continuous CDC serving
+   mode exist under ADR 0009/ADR 0011; external barriers, persisted snapshots,
+   signed proof indexes, and handler 0-RPC remain deferred. Presigned DNSSEC is
+   implemented under ADR 0008, while NSEC3 Opt-Out and referral-following
+   conformance remain open.
 
 P5 presigned DNSSEC is implemented under ADR 0008. It serves RRSIGs for
 DO=1/explicit DNSSEC queries, selects NSEC/NSEC3 proofs for NODATA, NXDOMAIN,
@@ -476,9 +498,11 @@ open.
 P7 Name Index core is implemented under ADR 0009: an immutable full-build
 snapshot, reversed-label trie lookup for exact/ENT/cut/DNAME/wildcard facts,
 strictly newer generation publication, and hit/miss fallback policies. The
-memory backend can be run with `cargo run -p auth-server -- --name-index`.
-MySQL CDC/GTID handoff, automatic publish barriers, signed-zone proof indexes,
-and the handler 0-RPC fast path remain deferred.
+memory backend can be run with `cargo run -p auth-server -- --name-index`; the
+continuous CDC mode is `cargo run -p auth-server --features cdc -- --cdc-url
+mysql://...` and is documented in `docs/p7-cdc.md`. External CDC barriers,
+persisted snapshots, signed-zone proof indexes, and the handler 0-RPC fast path
+remain deferred.
 
 The exact deferred items and existing preparations are listed in
 `docs/profiling/p6-hardening.md`.

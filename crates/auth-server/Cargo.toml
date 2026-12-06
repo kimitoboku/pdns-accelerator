@@ -13,6 +13,7 @@ path = "src/main.rs"
 [features]
 default = []
 sql = ["auth-storage/sql"]
+cdc = ["sql", "dep:p7-cdc", "p7-cdc/sql", "p7-cdc/binlog"]
 
 [dependencies]
 auth-dnssec = { path = "../auth-dnssec" }
@@ -22,6 +23,7 @@ clap.workspace = true
 domain.workspace = true
 handler-client = { path = "../handler-client" }
 name-index = { path = "../name-index" }
+p7-cdc = { path = "../p7-cdc", optional = true }
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

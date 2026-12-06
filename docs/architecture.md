@@ -59,6 +59,7 @@ comparison; they are not in the accelerator's serving data path.
 | Indexed memory | `--name-index` | `IndexedStorage<MemoryStorage>` | P7 full-build snapshot smoke path |
 | SQL reference | `--mysql-url` with `sql` feature | `SqlStorage` | Differential tests and benchmarks |
 | Handler | `--handler-socket` | `HandlerStorage` | MySQL-backed P3/P4/P5 path |
+| CDC name index | `--cdc-url` with `cdc` feature | `CdcIndex` + `p7-cdc` | P7 continuous snapshot/CDC serving with authoritative fallback |
 
 Backend selection in `auth-server` is ordered: handler if configured, otherwise
 SQL if configured at build time and requested, otherwise memory. `--name-index`
@@ -209,20 +210,23 @@ readiness-relevant; other failures become backend failures and ultimately
 - `IndexedStorage`, which applies `FallbackOnMiss` or `Authoritative` policy.
 
 Signed zones return `IndexLookup::Unavailable`; they fall back to the
-authoritative backend until a DNSSEC proof index exists. The current server only
-builds the snapshot from memory storage. A control-plane crate `p7-cdc` now
-provides a GTID-anchored consistent snapshot over the SQL schema, a schema
-fingerprint, an ordered idempotent CDC applier, a publication gate, and a
-one-shot `mysqlbinlog`/`mysql_common` transport. The server does not consume it
-yet, and continuous tailing, a publication barrier, external-writer detection, a
-signed proof index, and the handler 0-RPC path are not implemented.
+authoritative backend until a DNSSEC proof index exists. `auth-server
+--name-index` builds a one-shot snapshot from memory storage. `auth-server
+--cdc-url` (feature `cdc`) instead runs `p7-cdc::CdcRuntime`: it builds a
+GTID-anchored consistent snapshot over the SQL schema, continuously tails
+`mysqlbinlog`/`mysql_common`, applies transactions, publishes strictly newer
+generations, and serves through `CdcIndex` with lag/gap/DDL health gating and an
+authoritative fallback. A cooperative external barrier, persisted snapshots,
+external-writer detection, a signed proof index, and the handler 0-RPC path are
+not implemented.
 
 ADR 0011 defines the control-plane contract (GTID-anchored consistent snapshot,
 ordered idempotent ROW/FULL replay, schema-fingerprint invalidation, and opt-in
 bounded staleness) and explicitly defers handler 0-RPC. The MySQL 8.4.13
 API/privilege/event/retention behavior is verified in
-`docs/profiling/p7-mysql-gtid-spike.md`. The current serving path remains an
-explicit memory full-build snapshot with no freshness guarantee.
+`docs/profiling/p7-mysql-gtid-spike.md`. `docs/p7-cdc.md` documents the serving
+mode, freshness policy, status fields, and runbook; 1M/10M build memory and
+duration are in `docs/profiling/p7-snapshot-rebuild.md`.
 
 ### 4.9 C++ MySQL handler adapter
 
@@ -389,9 +393,11 @@ shutdown. The counters are requests, zone index seeks, record index seeks, rows
 scanned, descendant checks, suffix-index seeks, and fallback scans. They never
 include QNAME, source address, keys, or RDATA.
 
-### 6.4 P7 indexed backend
+### 6.4 P7 indexed backends
 
-The current P7 path is a memory-only accelerator:
+There are two serving forms:
+
+**One-shot memory snapshot (`--name-index`)**
 
 1. `NameIndexSnapshot::from_memory_storage(Generation(1), storage)` builds a
    reversed-label trie from every zone snapshot;
@@ -403,7 +409,24 @@ The current P7 path is a memory-only accelerator:
    the snapshot is assumed complete.
 
 The server uses `Authoritative` for `--name-index`. This is a local full-build
-smoke path, not a production freshness contract.
+smoke path with no refresh, not a production freshness contract.
+
+**Continuous CDC (`--cdc-url`)**
+
+1. `CdcRuntime` captures `P0`, builds a bounded full snapshot, and seeds
+   `CdcState`;
+2. `MysqlbinlogTail` re-opens the one-shot transport from the last applied
+   GTID, so replay is ordered, idempotent, and gap-aware;
+3. `Publisher` publishes only when `applied_gtid` covers the captured target,
+   the source/schema/P0 match, and the generation is strictly newer;
+4. `CdcIndex` serves hits only while `CdcHealth` is `active`; lag, gaps, DDL,
+   unknown events, rebuilds, and failures fall back to the authoritative
+   backend;
+5. invalidation triggers a full rebuild after `--cdc-retry-ms`; restart also
+   rebuilds because v1 has no persisted snapshot.
+
+The default policy is `FallbackOnMiss`; signed zones always fall back. Handler
+0-RPC remains deferred.
 
 ## 7. Handler protocol contract
 
@@ -532,8 +555,9 @@ yet. Metrics are intentionally aggregate-only.
 ## 13. Known limits and non-claims
 
 - Not production-ready; no SLO, failover, rollback, or freshness guarantee.
-- No MySQL CDC/GTID, snapshot publication barrier, or handler 0-RPC.
-- P7 is a memory full-build path only; signed zones fall back.
+- No cooperative external CDC barrier, persisted snapshot, or handler 0-RPC.
+- P7 signed zones fall back; no signed-proof index exists. CDC uses an external
+  `mysqlbinlog` and re-fetches from the last applied GTID.
 - Online signing is memory-only, NSEC-only, and operator-restart driven; no
   handler/SQL signing, NSEC3 online proofs, automatic rollover rebuilds, or
   independent resolver conformance.

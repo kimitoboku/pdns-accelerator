@@ -27,6 +27,30 @@ pub enum CdcError {
     Gap(String),
     #[error("publication rejected: {0}")]
     Publication(String),
+    #[error("publication barrier is not satisfied: {0}")]
+    Barrier(String),
+}
+
+impl CdcError {
+    /// Coarse, data-free category suitable for logs and readiness records.
+    /// Embedded GTIDs, names, row values, and SQL text are deliberately not
+    /// included.
+    pub fn public_reason(&self) -> &'static str {
+        match self {
+            Self::Gtid(_) => "gtid",
+            Self::Schema(_) => "schema",
+            Self::Metadata(_) => "metadata",
+            Self::Storage(_) => "storage",
+            Self::Backend(_) => "backend",
+            Self::Configuration(_) => "configuration",
+            Self::BoundExceeded { .. } => "bound_exceeded",
+            Self::Invalidated(_) => "invalidated",
+            Self::InvalidEvent(_) => "invalid_event",
+            Self::Gap(_) => "gap",
+            Self::Publication(_) => "publication",
+            Self::Barrier(_) => "barrier",
+        }
+    }
 }
 
 /// Convenience alias used throughout the crate.

@@ -32,10 +32,13 @@ Implemented and locally verified:
 - P7 MySQL 8.4.13 GTID/binlog spike: API names, privileges, ROW/FULL event
   shapes, generated-column behavior, DDL events, and retention failure modes
   verified in `docs/profiling/p7-mysql-gtid-spike.md`.
-- P7 CDC control plane and one-shot transport: GTID set, schema fingerprint,
-  consistent snapshot, ordered idempotent applier, publication gate, and
-  `mysqlbinlog`/`mysql_common` batch transport with MySQL 8.4.13 integration
-  tests. Continuous tailing and serving publication are not wired.
+- P7 CDC control plane and serving publication: GTID set, schema fingerprint,
+  consistent snapshot, ordered idempotent applier, publication gate,
+  `mysqlbinlog`/`mysql_common` transport, continuous tail, automatic rebuild,
+  readiness status, and `auth-server --cdc-url` with `CdcIndex` fallback.
+  MySQL 8.4.13 integration covers continuous updates, quiet ticks, DDL
+  invalidation, retention gaps, and serving. External barriers, persisted
+  snapshots, signed proof indexes, and handler 0-RPC remain open.
 - 5-repetition 1M-record evidence, quick matrix, SQL statement baseline,
   C++ golden/ASan, handler fault suite, fuzz harness/seed corpus, local
   CI-equivalent check.
@@ -44,8 +47,8 @@ Not implemented or not yet evidenced:
 
 - Online signing beyond the memory/NSEC slice: handler/SQL signing contexts,
   NSEC3 online proofs, automatic rollover rebuilds, and resolver conformance.
-- MySQL CDC/GTID handoff, automatic publication barriers, and handler 0-RPC
-  (0-RPC is explicitly deferred by ADR 0011).
+- External CDC barriers, persisted snapshot validation, signed proof indexes,
+  and handler 0-RPC (0-RPC is explicitly deferred by ADR 0011).
 - PowerDNS call-graph profile, 10M-record run, cold/warm/full matrix,
   coverage-guided fuzz campaign, 1h/72h soak, full-mysqld sanitizer.
 - GitHub Actions remote execution of the full CI matrix and OSS publication
@@ -59,7 +62,7 @@ actually been run and its evidence is recorded.
 | ID | Milestone | Exit gate |
 |---|---|---|
 | M0 | P5 completion | Online signing, DNSSEC conformance, and key/cache/rollover tests pass; docs updated. |
-| M1 | P7 completion | Gap-free MySQL CDC/publication and handler 0-RPC are proven, or explicitly rejected by ADR. |
+| M1 | P7 completion | Gap-free MySQL CDC/publication and handler 0-RPC are proven, or explicitly rejected by ADR. **Complete for the accepted ADR 0011 scope (2026-12-06): continuous CDC/publication is proven; 0-RPC is explicitly deferred by ADR 0011.** |
 | M2 | P6 production evidence | 10M/call-graph/sanitizer/soak/fuzz/GitHub CI evidence exists on the target platform. |
 | M3 | OSS public readiness | Legal, license, security, docs, CI, and release gates in this file pass. |
 | M4 | Production readiness | Operational SLO, rollback, freshness, security review, and load evidence are accepted. |
@@ -127,6 +130,14 @@ require the legal/license gate to pass before any binary or source release.
 
 ## M1: P7 completion
 
+Status: complete for the accepted ADR 0011 scope (2026-12-06). Gap-free
+full-build -> CDC handoff, continuous tailing, serving publication with
+fallback, lag/gap/DDL invalidation, automatic rebuild, readiness status, and
+retention-gap resync are covered by MySQL 8.4.13 integration tests. Handler
+0-RPC is explicitly rejected/deferred by ADR 0011. External barriers,
+persisted snapshots, and a signed proof index remain documented limitations,
+not hidden claims.
+
 ### Snapshot source and rebuild
 
 - [x] Add a bounded full-snapshot builder from a dedicated read-only SQL
@@ -135,10 +146,15 @@ require the legal/license gate to pass before any binary or source release.
 - [x] Decide whether full builds scan all zones or use a control-plane export;
       do not add an unbounded per-query scan. `p7-cdc` scans `domains`/`records`
       on a dedicated control-plane connection with explicit bounds.
-- [ ] Measure snapshot memory, rebuild peak memory (double buffer), and rebuild
-      duration for 1M/10M names.
-- [ ] Add restart/resync behavior and reject stale/corrupt snapshots beyond the
-      in-memory metadata validation.
+- [x] Measure snapshot memory, rebuild peak memory (double buffer), and rebuild
+      duration for 1M/10M names. See `docs/profiling/p7-snapshot-rebuild.md`
+      (1M: ~4.0 s, ~1.1 GiB one snapshot, ~1.7 GiB double buffer; 10M: ~44.5 s,
+      ~11.0 GiB one snapshot, ~17.2 GiB double buffer).
+- [x] Add restart/resync behavior and reject stale/corrupt snapshots beyond the
+      in-memory metadata validation. V1 is process-local: restart discards the
+      snapshot and rebuilds; `SnapshotMetadata::validate_restart` rejects
+      source/schema changes. No persisted snapshot is loaded, so a stale binary
+      snapshot cannot be served.
 
 ### CDC and publication contract
 
@@ -151,36 +167,58 @@ require the legal/license gate to pass before any binary or source release.
 - [x] Implement the one-shot MySQL binlog transport (`mysqlbinlog` raw files +
       `mysql_common` parser) with GTID/transaction/DDL/gap decoding and an
       integration test.
-- [ ] Implement gap-free handoff from full build to CDC, including continuous
-      tailing and serving publication. Snapshot/applier/publication gate and
-      one-shot transport exist in `p7-cdc`; they are not wired into the server.
+- [x] Implement gap-free handoff from full build to CDC, including continuous
+      tailing and serving publication. `p7-cdc::CdcRuntime` builds at `P0`,
+      tails from the last applied GTID, applies and publishes only covered
+      targets, and `auth-server --cdc-url` serves through `CdcIndex` with
+      fallback. See `docs/p7-cdc.md` and `tools/test-binlog.sh`.
 - [x] Implement the atomic publication gate: GTID coverage, schema fingerprint,
       source/P0 match, and a strictly newer generation before the swap.
-- [ ] Require writer quiescence or an external barrier when immediate consistency
-      is required (ADR 0011).
-- [ ] Add configuration and schema checks for binlog-bypassing writes; document
-      that complete detection is not possible (ADR 0011).
-- [ ] Disable the snapshot fast path on CDC lag, gap, schema change, or
-      unsupported data, and return to the DB path.
-- [ ] Add generation/staleness metrics and readiness checks.
+- [x] Require writer quiescence or an external barrier when immediate consistency
+      is required (ADR 0011). `--cdc-require-quiescence` reads
+      `gtid_executed` across the configured window and refuses to publish if it
+      moves or `applied_gtid` does not cover it. This is a quiescence check;
+      a cooperative external barrier remains an operator integration.
+- [x] Add configuration and schema checks for binlog-bypassing writes; document
+      that complete detection is not possible (ADR 0011). The transport
+      rejects `log_bin=OFF`, non-ROW, non-FULL, non-GTID, and inconsistent
+      sources; `sql_log_bin=0` and other bypasses remain unsupported and are
+      documented in `docs/p7-cdc.md`.
+- [x] Disable the snapshot fast path on CDC lag, gap, schema change, or
+      unsupported data, and return to the DB path. `CdcHealth` gates
+      `CdcIndex`; states `lagging`, `invalidated`, `rebuilding`, and `failed`
+      always use the fallback.
+- [x] Add generation/staleness metrics and readiness checks. Aggregate-only
+      `--cdc-status-file` reports state, generation, applied/target GTID, lag,
+      schema fingerprint, policy, build/publication counters, and last update;
+      no QNAME/RDATA/credentials.
 
 ### Fast path and proofs
 
-- [ ] Add a signed-zone proof index, or keep signed zones `Unavailable` and
-      document that limitation; do not serve unsigned proofs.
+- [x] Add a signed-zone proof index, or keep signed zones `Unavailable` and
+      document that limitation; do not serve unsigned proofs. Signed zones
+      remain `Unavailable` and fall back; see ADR 0011 §7 and `docs/p7-cdc.md`.
 - [x] Explicitly defer handler 0-RPC (ADR 0011); the handler remains the
       authoritative MySQL path. Revisit with a new ADR after CDC, a signed proof
       index, and benchmark evidence.
-- [ ] Add differential tests across publication boundaries and concurrent
+- [x] Add differential tests across publication boundaries and concurrent
       updates: no answer may mix facts from two generations.
-- [ ] Benchmark snapshot-backed serving versus the handler path only if 0-RPC is
+      `publish::tests::concurrent_readers_never_mix_generations` runs four
+      readers across a generation swap; each hit is verified as a complete
+      generation-1 or generation-2 answer.
+- [x] Benchmark snapshot-backed serving versus the handler path only if 0-RPC is
       revisited; record CPU, memory, RPC/query, and p50/p99/p999 without claiming
-      production performance.
-- [ ] Document operator rollout, rollback, resync, and emergency DB fallback.
+      production performance. Not applicable in this scope: ADR 0011 explicitly
+      defers handler 0-RPC; the P6 saturation comparison is separate and does
+      not claim 0-RPC.
+- [x] Document operator rollout, rollback, resync, and emergency DB fallback.
+      See `docs/p7-cdc.md` (runbook, status fields, DDL/gap recovery, fallback).
 
 ## M2: P6 production evidence
 
-- [ ] Run 10M-record 5-repetition measurements on fixed Linux hardware.
+- [ ] Run 10M-record 5-repetition DNS-serving measurements on fixed Linux
+      hardware. The 10M full-build snapshot memory/duration is measured in
+      `docs/profiling/p7-snapshot-rebuild.md`; that is not a serving result.
 - [x] Capture a one-host saturation comparison of PowerDNS gmysql, memory,
       P7 name index, SQL reference, and the C++ handler across 1-1000 zones,
       1k-1M records/zone, and 0-100% NXDOMAIN (`docs/profiling/p6-backend-benchmark.md`).
@@ -316,7 +354,10 @@ Do not announce an OSS release until all are true:
 3. Continue ADR 0010 beyond the memory/NSEC slice: handler/SQL signing contexts,
    NSEC3 online proofs, delegation-referral proofs, automatic rollover
    rebuilds, and resolver conformance.
-4. Implement the full-build/CDC handoff per ADR 0011 using the verified
-   8.4.13 spike; keep the fast path opt-in and 0-RPC deferred.
-5. Schedule the Linux 10M/call-graph/sanitizer/soak runs once the above design
-   decisions are stable.
+4. The P7 full-build/CDC handoff and serving publication are implemented for
+   the ADR 0011 scope. Next are a cooperative external barrier, persisted
+   snapshot validation, a signed proof index, and only then (after a new ADR)
+   handler 0-RPC.
+5. Schedule the Linux 10M DNS-serving/call-graph/sanitizer/soak runs once the
+   above design decisions are stable. The 10M full-build snapshot memory and
+   duration are already measured in `docs/profiling/p7-snapshot-rebuild.md`.

@@ -19,8 +19,29 @@ use auth_transport::{serve_tcp, serve_udp, TransportPolicy};
 use clap::Parser;
 use handler_client::{HandlerConfig, HandlerStorage};
 use name_index::{Generation, IndexPolicy, IndexedStorage, NameIndexSnapshot, PublishedNameIndex};
+#[cfg(feature = "cdc")]
+use p7_cdc::{CdcIndex, CdcRuntime, CdcRuntimeConfig};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+
+#[cfg(feature = "cdc")]
+enum CdcFallback {
+    Sql(SqlStorage),
+    Handler(HandlerStorage),
+}
+
+#[cfg(feature = "cdc")]
+impl AuthoritativeStorage for CdcFallback {
+    async fn resolve_context(
+        &self,
+        query: &QueryContext,
+    ) -> Result<ResolutionContext, StorageError> {
+        match self {
+            Self::Sql(storage) => storage.resolve_context(query).await,
+            Self::Handler(storage) => storage.resolve_context(query).await,
+        }
+    }
+}
 
 enum Backend {
     Memory(MemoryStorage),
@@ -29,6 +50,8 @@ enum Backend {
     Handler(HandlerStorage),
     #[cfg(feature = "sql")]
     Sql(SqlStorage),
+    #[cfg(feature = "cdc")]
+    Cdc(CdcIndex<CdcFallback>),
 }
 
 impl AuthoritativeStorage for Backend {
@@ -43,6 +66,8 @@ impl AuthoritativeStorage for Backend {
             Backend::Handler(storage) => storage.resolve_context(query).await,
             #[cfg(feature = "sql")]
             Backend::Sql(storage) => storage.resolve_context(query).await,
+            #[cfg(feature = "cdc")]
+            Backend::Cdc(storage) => storage.resolve_context(query).await,
         }
     }
 }
@@ -101,6 +126,61 @@ struct Args {
     #[arg(long, env = "AUTH_MYSQL_URL")]
     mysql_url: Option<String>,
 
+    /// Build and continuously update a P7 name index from this MySQL URL.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_URL")]
+    cdc_url: Option<String>,
+
+    /// Directory for temporary raw binlog files read by the CDC control plane.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_BINLOG_DIR")]
+    cdc_binlog_dir: Option<PathBuf>,
+
+    /// External mysqlbinlog binary or wrapper used by the CDC transport.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_MYSQLBINLOG", default_value = "mysqlbinlog")]
+    cdc_mysqlbinlog: PathBuf,
+
+    /// CDC tail poll interval in milliseconds.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_POLL_MS", default_value_t = 1000)]
+    cdc_poll_ms: u64,
+
+    /// Minimum interval between published CDC generations in milliseconds.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_PUBLISH_MS", default_value_t = 5000)]
+    cdc_publish_ms: u64,
+
+    /// Retry interval after a failed build or invalidation, in milliseconds.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_RETRY_MS", default_value_t = 5000)]
+    cdc_retry_ms: u64,
+
+    /// Maximum transaction lag while the fast path remains enabled.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_MAX_LAG", default_value_t = 1000)]
+    cdc_max_lag: u64,
+
+    /// Require a quiet GTID window before publishing a generation.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_REQUIRE_QUIESCENCE", default_value_t = false)]
+    cdc_require_quiescence: bool,
+
+    /// Quiescence observation window in milliseconds.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_QUIESCENCE_MS", default_value_t = 100)]
+    cdc_quiescence_ms: u64,
+
+    /// Optional atomic CDC readiness/status file.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_STATUS_FILE")]
+    cdc_status_file: Option<PathBuf>,
+
+    /// Keep fetched binlog files for debugging.
+    #[cfg(feature = "cdc")]
+    #[arg(long, env = "AUTH_CDC_KEEP_BINLOGS", default_value_t = false)]
+    cdc_keep_binlogs: bool,
+
     /// Build a P7 immutable name index over the memory zone.
     #[arg(long, env = "AUTH_NAME_INDEX", default_value_t = false)]
     name_index: bool,
@@ -124,6 +204,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     if args.handler_connections == 0 {
         return Err("--handler-connections must be at least 1".into());
+    }
+    #[cfg(feature = "cdc")]
+    if args.cdc_url.is_some() {
+        if args.zone_file.is_some()
+            || args.zone_dir.is_some()
+            || args.name_index
+            || args.dnssec_key_bundle.is_some()
+            || args.mysql_url.is_some()
+        {
+            return Err(
+                "--cdc-url cannot be combined with memory, --mysql-url, --name-index, or \
+                 --dnssec-key-bundle modes"
+                    .into(),
+            );
+        }
+        if args.cdc_poll_ms == 0 || args.cdc_publish_ms == 0 || args.cdc_retry_ms == 0 {
+            return Err("CDC intervals must be greater than zero".into());
+        }
     }
     if args.zone_file.is_some() && args.zone_dir.is_some() {
         return Err("--zone-file and --zone-dir are mutually exclusive".into());
@@ -156,7 +254,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("--dnssec-key-bundle is not supported with --name-index yet".into());
     }
 
-    let (backend, source) = if let Some(socket) = &args.handler_socket {
+    #[cfg(feature = "cdc")]
+    let cdc_requested = args.cdc_url.is_some();
+    #[cfg(not(feature = "cdc"))]
+    let cdc_requested = false;
+
+    let (backend, source) = if cdc_requested {
+        #[cfg(feature = "cdc")]
+        {
+            build_cdc_backend(&args).await?
+        }
+        #[cfg(not(feature = "cdc"))]
+        {
+            return Err("--cdc-url requires the `cdc` feature".into());
+        }
+    } else if let Some(socket) = &args.handler_socket {
         let config = HandlerConfig::new(socket).with_connections(args.handler_connections);
         let adapter = HandlerStorage::connect(config).await?;
         (
@@ -203,6 +315,55 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     Ok(())
+}
+
+#[cfg(feature = "cdc")]
+async fn build_cdc_backend(args: &Args) -> Result<(Backend, String), Box<dyn std::error::Error>> {
+    let url = args
+        .cdc_url
+        .as_ref()
+        .ok_or("--cdc-url is required for CDC mode")?;
+    let fallback = if let Some(socket) = &args.handler_socket {
+        let config = HandlerConfig::new(socket).with_connections(args.handler_connections);
+        CdcFallback::Handler(HandlerStorage::connect(config).await?)
+    } else {
+        CdcFallback::Sql(SqlStorage::new(url)?)
+    };
+
+    let policy = IndexPolicy::FallbackOnMiss;
+    let index =
+        PublishedNameIndex::new(NameIndexSnapshot::build(Generation(0), Vec::new()), policy);
+    let health = p7_cdc::shared_health(policy);
+    let binlog_dir = args
+        .cdc_binlog_dir
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("pdns-cdc-binlog"));
+    let mut config = CdcRuntimeConfig::new(url.clone(), binlog_dir);
+    config.mysqlbinlog_path = args.cdc_mysqlbinlog.clone();
+    config.poll_interval = std::time::Duration::from_millis(args.cdc_poll_ms);
+    config.publish_interval = std::time::Duration::from_millis(args.cdc_publish_ms);
+    config.retry_interval = std::time::Duration::from_millis(args.cdc_retry_ms);
+    config.max_lag_transactions = args.cdc_max_lag;
+    config.require_quiescence = args.cdc_require_quiescence;
+    config.quiescence_window = std::time::Duration::from_millis(args.cdc_quiescence_ms);
+    config.status_file = args.cdc_status_file.clone();
+    config.index_policy = policy;
+    config.initial_generation = Generation(1);
+    config.bounds = p7_cdc::row::BuildBounds::default();
+    config.keep_binlogs = args.cdc_keep_binlogs;
+
+    let runtime = CdcRuntime::new(config, index.clone(), health.clone());
+    tokio::task::spawn_blocking(move || runtime.run());
+    let storage = CdcIndex::new(index, fallback, health);
+    let fallback_name = if args.handler_socket.is_some() {
+        "handler"
+    } else {
+        "SQL reference"
+    };
+    Ok((
+        Backend::Cdc(storage),
+        format!("MySQL CDC name index + {fallback_name} fallback"),
+    ))
 }
 
 fn select_plain_backend(
@@ -420,6 +581,28 @@ www.example.com.     300 IN A   192.0.2.10
             handler_connections: 1,
             #[cfg(feature = "sql")]
             mysql_url: None,
+            #[cfg(feature = "cdc")]
+            cdc_url: None,
+            #[cfg(feature = "cdc")]
+            cdc_binlog_dir: None,
+            #[cfg(feature = "cdc")]
+            cdc_mysqlbinlog: PathBuf::from("mysqlbinlog"),
+            #[cfg(feature = "cdc")]
+            cdc_poll_ms: 1000,
+            #[cfg(feature = "cdc")]
+            cdc_publish_ms: 5000,
+            #[cfg(feature = "cdc")]
+            cdc_retry_ms: 5000,
+            #[cfg(feature = "cdc")]
+            cdc_max_lag: 1000,
+            #[cfg(feature = "cdc")]
+            cdc_require_quiescence: false,
+            #[cfg(feature = "cdc")]
+            cdc_quiescence_ms: 100,
+            #[cfg(feature = "cdc")]
+            cdc_status_file: None,
+            #[cfg(feature = "cdc")]
+            cdc_keep_binlogs: false,
             name_index: false,
             dnssec_key_bundle: Some(key_dir),
         }
@@ -532,6 +715,28 @@ www.example.net.     300 IN A   192.0.2.20
             handler_connections: 1,
             #[cfg(feature = "sql")]
             mysql_url: None,
+            #[cfg(feature = "cdc")]
+            cdc_url: None,
+            #[cfg(feature = "cdc")]
+            cdc_binlog_dir: None,
+            #[cfg(feature = "cdc")]
+            cdc_mysqlbinlog: PathBuf::from("mysqlbinlog"),
+            #[cfg(feature = "cdc")]
+            cdc_poll_ms: 1000,
+            #[cfg(feature = "cdc")]
+            cdc_publish_ms: 5000,
+            #[cfg(feature = "cdc")]
+            cdc_retry_ms: 5000,
+            #[cfg(feature = "cdc")]
+            cdc_max_lag: 1000,
+            #[cfg(feature = "cdc")]
+            cdc_require_quiescence: false,
+            #[cfg(feature = "cdc")]
+            cdc_quiescence_ms: 100,
+            #[cfg(feature = "cdc")]
+            cdc_status_file: None,
+            #[cfg(feature = "cdc")]
+            cdc_keep_binlogs: false,
             name_index: false,
             dnssec_key_bundle: None,
         };

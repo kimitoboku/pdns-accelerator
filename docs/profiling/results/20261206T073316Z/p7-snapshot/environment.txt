@@ -1,0 +1,51 @@
+== host ==
+Linux sparkunn 6.17.0-1014-nvidia #14-Ubuntu SMP PREEMPT_DYNAMIC Tue Mar 17 19:01:40 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+Architecture:                            aarch64
+CPU op-mode(s):                          64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  20
+On-line CPU(s) list:                     0-19
+Vendor ID:                               ARM
+Model name:                              Cortex-X925
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      10
+Socket(s):                               1
+Stepping:                                r0p1
+Frequency boost:                         disabled
+CPU(s) scaling MHz:                      100%
+CPU max MHz:                             3900.0000
+CPU min MHz:                             1378.0000
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svepmull svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16 dgh bti ecv afp wfxt
+Model name:                              Cortex-A725
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      10
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        12Gi        82Gi       2.3Mi        28Gi       109Gi
+Swap:           15Gi          0B        15Gi
+== git ==
+57309f7 perf(bench): add saturation storage-backend comparison
+ M Cargo.lock
+ M crates/auth-server/Cargo.toml
+ M crates/auth-server/src/main.rs
+ M crates/p7-cdc/Cargo.toml
+ M crates/p7-cdc/src/error.rs
+ M crates/p7-cdc/src/lib.rs
+ M crates/p7-cdc/src/publish.rs
+ M tools/test-binlog.sh
+?? crates/p7-cdc/examples/
+?? crates/p7-cdc/src/health.rs
+== mysql ==
+8.4.13	4697620480	500
+== dataset z1-r1m ==
+{'zones': 1, 'records_per_zone': 1000000, 'total_records': 1000000}
+== dataset z1-r10m ==
+{'zones': 1, 'records_per_zone': 10000000, 'total_records': 10000000}
+== 10m rows ==
+1
+10000003
+== 1m rows ==
+1
+1000003

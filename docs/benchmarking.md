@@ -22,7 +22,8 @@ or a stability guarantee.
 | `make profile-pdns` | MySQL statement counters around a PowerDNS-only run | SQL counters, not a call graph |
 | `make evidence` | 5-rep large-zone + quick matrix + environment + SQL baseline | Writes a timestamped result directory |
 | `tools/gen_bench_dataset.py` | Generates multi-zone zonefiles, gmysql SQL, and NXDOMAIN query files | Fixture setup; not a loader for production data |
-| `tools/run_backend_bench.py` | Saturation comparison of PowerDNS, memory, name index, SQL reference, and handler | One host; no fixed-rate latency curve or 10M result |
+| `tools/run_backend_bench.py` | Saturation comparison of PowerDNS, memory, name index, SQL reference, and handler | One host; no fixed-rate latency curve or 10M DNS-serving result |
+| `cargo run -p p7-cdc --features sql --example snapshot_bench` | 1M/10M full-snapshot build duration and double-buffer RSS | Control-plane build only; not DNS serving |
 | `make soak` / `make soak-1h` | Chunked long-run harness | No soak result has been recorded |
 | `make fuzz-check` | Compiles the fuzz crate | Compile-only; needs cargo-fuzz/nightly for execution |
 | `make fuzz` / `make fuzz-10m` | Coverage-guided fuzzing | Not run; a 1000-run non-coverage smoke exists |
@@ -60,7 +61,9 @@ linear; the name index stays flat. See
 
 The captures do **not** show:
 
-- 10M-record behavior, cold/warm-cache effects, or a full matrix;
+- 10M DNS-serving behavior (the 10M snapshot build measurement exists in
+  `docs/profiling/p7-snapshot-rebuild.md`), cold/warm-cache effects, or a full
+  matrix;
 - fixed-offered-rate latency curves below saturation;
 - PowerDNS call-graph/source-counter cost;
 - full-mysqld+plugin sanitizer behavior;

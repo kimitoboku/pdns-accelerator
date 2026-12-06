@@ -208,7 +208,8 @@ reaches the transport listeners.
 | Ed25519 (algorithm 15) | **Unverified** | Accepted by the loader; not conformance-tested |
 | RSA, ECDSA P-384, Ed448 | **Unverified** | Loader rejects them; no fixture |
 | Handler/SQL online signing | **Unverified** | Memory `--zone-file` backend only |
-| P7 full-build/CDC/GTID handoff and 0-RPC | **Unverified** | ADR 0011 contract only; not wired |
+| P7 full-build/CDC/GTID handoff | **Verified separately** | `p7-cdc` continuous tail, publication, DDL, retention, and serving tests; not part of this DNSSEC harness |
+| P7 handler 0-RPC | **Deferred** | ADR 0011 explicitly defers 0-RPC |
 | Multi-zone bundle serving | **Unverified** | Loader supports multiple zones; server wires one |
 | Signature cache hits/misses/invalidation | **Unverified in this harness** | Library unit tests only |
 | Signature expiry/time-bucket boundaries and clock skew | **Unverified** | Fixed bounded validity in the run |

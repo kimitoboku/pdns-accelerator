@@ -1,0 +1,30 @@
+--- pull mysql:8.4.13 if needed
+--- start disposable MySQL 8.4.13 source on 127.0.0.1:13308
+--- start mysqlbinlog helper (host network, shared /tmp/opencode/p7-cdc-binlog-it)
+--- install matching 8.4.13 mysqlbinlog client into helper
+mysqlbinlog  Ver 8.4.13 for Linux on aarch64 (MySQL Community Server - GPL)
+--- server configuration
+8.4.13	1	ROW	FULL	ON	ON	MINIMAL
+--- run p7-cdc binlog integration tests
+   Compiling p7-cdc v0.1.0 (/home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/crates/p7-cdc)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.77s
+     Running tests/binlog_mysql.rs (target/debug/deps/binlog_mysql-dbc0302ea8a02589)
+
+running 1 test
+test one_shot_catchup_rows_generated_column_ddl_and_retention ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/cdc_pipeline_mysql.rs (target/debug/deps/cdc_pipeline_mysql-35bda1353d9083b9)
+
+running 2 tests
+test continuous_tail_publishes_and_recovers_after_ddl ... ok
+test retention_gap_invalidates_and_rebuild_resyncs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+--- run auth-server CDC serving smoke
+   Compiling p7-cdc v0.1.0 (/home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/crates/p7-cdc)
+   Compiling auth-server v0.1.0 (/home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/crates/auth-server)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.38s
+--- P7 binlog integration and auth-server CDC serving passed

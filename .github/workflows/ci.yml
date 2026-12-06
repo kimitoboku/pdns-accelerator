@@ -43,6 +43,11 @@ jobs:
       - name: Clippy (P7 CDC binlog feature)
         run: cargo clippy --locked -p p7-cdc --features binlog --all-targets -- -D warnings
 
+      - name: Clippy and test (auth-server CDC feature)
+        run: |
+          cargo clippy --locked -p auth-server --features cdc --all-targets -- -D warnings
+          cargo test --locked -p auth-server --features cdc
+
       - name: Fuzz harness check
         run: |
           cargo fmt --manifest-path fuzz/Cargo.toml -- --check
@@ -98,6 +103,11 @@ jobs:
           RUSTUP_TOOLCHAIN: "1.89.0"
         run: cargo check --locked -p p7-cdc --features binlog --all-targets
 
+      - name: Check auth-server CDC feature (1.89)
+        env:
+          RUSTUP_TOOLCHAIN: "1.89.0"
+        run: cargo check --locked -p auth-server --features cdc --all-targets
+
   sql-differential:
     name: SQL differential
     runs-on: ubuntu-latest
@@ -149,6 +159,9 @@ jobs:
           toolchain: "1.95.0"
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: Install DNS client for the serving smoke
+        run: sudo apt-get update && sudo apt-get install -y dnsutils
 
       - name: Run disposable MySQL binlog integration
         run: bash tools/test-binlog.sh
