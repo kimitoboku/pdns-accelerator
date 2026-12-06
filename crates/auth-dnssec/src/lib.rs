@@ -11,9 +11,13 @@
 
 use auth_storage::{DnssecMode, MAX_NSEC3_ITERATIONS};
 
+pub mod cache;
 pub mod keys;
 pub mod signing;
 
+pub use cache::{
+    canonical_rrset_digest, CacheError, SignatureCache, SignatureCacheKey, SignatureCacheStats,
+};
 pub use keys::{KeyBundle, KeyError, KeyInfo, ZoneKeySet};
 pub use signing::{
     Nsec3Cover, Nsec3Match, Nsec3Params, Nsec3Proof, NsecProof, SignatureValidity, Signer,
