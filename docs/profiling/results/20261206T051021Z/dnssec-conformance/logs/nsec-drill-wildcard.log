@@ -1,0 +1,9 @@
+;; Number of trusted keys: 1
+;; Chasing: foo.wild.dnssec.example. A
+
+
+DNSSEC Trust tree:
+foo.wild.dnssec.example. (A)
+|---dnssec.example. (DNSKEY keytag: 21571 alg: 13 flags: 256)
+    |---dnssec.example. (DNSKEY keytag: 23888 alg: 13 flags: 257)
+;; Chase successful

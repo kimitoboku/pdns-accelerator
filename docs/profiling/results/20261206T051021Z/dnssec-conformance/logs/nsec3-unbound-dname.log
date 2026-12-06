@@ -1,0 +1,5 @@
+[1796533882] libunbound[1:0] notice: init module 0: validator
+[1796533882] libunbound[1:0] notice: init module 1: iterator
+[1796533882] libunbound[1:0] info: generate keytag query _ta-de81.dnssec.example. NULL IN
+bot.dname.dnssec.example. is an alias for bot.target.dnssec.example. (secure)
+bot.target.dnssec.example has address 192.0.2.77 (secure)

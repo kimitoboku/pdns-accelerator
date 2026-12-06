@@ -1,0 +1,15 @@
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 37831
+;; flags: qr aa rd; QUERY: 1, ANSWER: 2, AUTHORITY: 2, ADDITIONAL: 1
+;; WARNING: recursion requested but not available
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags: do; udp: 1232
+;; ANSWER SECTION:
+foo.wild.dnssec.example. 300	IN	A	192.0.2.99
+foo.wild.dnssec.example. 300	IN	RRSIG	A 13 3 300 20261206061000 20261206050500 36966 dnssec.example. lMFTyTVsv58IQ2MjEnMBtj0TzD5cSukNYSuU5wIvcIt8stmHHbpOtiYs r+pziPBRgqc39RQrNsyptoSdKq7sTQ==
+
+;; AUTHORITY SECTION:
+*.wild.dnssec.example.	300	IN	NSEC	www.dnssec.example. A TXT RRSIG NSEC
+*.wild.dnssec.example.	300	IN	RRSIG	NSEC 13 3 300 20261206061000 20261206050500 36966 dnssec.example. d+QJyJwXUB++pLP16/xgM7tee7eJXnoV1fgG2bezyDB6qEzOdaj1b1Yg GZeK/rDJ2ieFQew00iqyMOTTy1oHaQ==
+

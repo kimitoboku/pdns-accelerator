@@ -1,0 +1,19 @@
+;; Number of trusted keys: 1
+;; Chasing: missing.dnssec.example. A
+
+
+DNSSEC Trust tree:
+missing.dnssec.example. (A)
+|---Existence is denied by:
+|---ftn2c9k2229psk5k73i03bbn9gu2kglo.dnssec.example. (NSEC3)
+|   |---dnssec.example. (DNSKEY keytag: 11883 alg: 13 flags: 256)
+|       |---dnssec.example. (DNSKEY keytag: 56961 alg: 13 flags: 257)
+|---Existence is denied by:
+|---u2ep0ftt9228kui4d45g42757tuohcr9.dnssec.example. (NSEC3)
+|   |---dnssec.example. (DNSKEY keytag: 11883 alg: 13 flags: 256)
+|       |---dnssec.example. (DNSKEY keytag: 56961 alg: 13 flags: 257)
+|---Existence is denied by:
+|---dm8uqm226c0i65vlaap6bm2gplrkcgu8.dnssec.example. (NSEC3)
+    |---dnssec.example. (DNSKEY keytag: 11883 alg: 13 flags: 256)
+        |---dnssec.example. (DNSKEY keytag: 56961 alg: 13 flags: 257)
+;; Chase successful

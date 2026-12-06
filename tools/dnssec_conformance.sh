@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
-# Independent-validator DNSSEC conformance harness for presigned zones.
+# Independent-validator DNSSEC conformance harness for presigned and online
+# signing.
 #
 # It generates real NSEC and NSEC3 zones with standard tooling, serves them from
 # auth-server in disposable containers, and validates responses with BIND delv,
 # Unbound unbound-host, and ldns drill. A deliberately unsigned record in an
 # otherwise signed zone is the fail-closed negative control.
 #
-# This harness does not cover online signing, NSEC3 Opt-Out, key rollover, or a
-# production resolver. See docs/profiling/p5-dnssec-conformance.md.
+# A fourth server loads an unsigned zone plus a BIND-generated key bundle
+# through `auth-server --dnssec-key-bundle` and exercises the memory online-
+# signing path (NSEC denial only). Missing, unready, and world-readable key
+# bundles must fail startup; referrals remain an explicit SERVFAIL.
+#
+# This harness does not cover NSEC3 online proofs, NSEC3 Opt-Out, key rollover,
+# or a production resolver. See docs/profiling/p5-dnssec-conformance.md and
+# docs/profiling/p5-online-conformance.md.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -24,6 +31,8 @@ KEEP_WORKDIR=${DNSSEC_KEEP_WORKDIR:-0}
 usage() {
     cat <<'EOF'
 Usage: tools/dnssec_conformance.sh [--evidence-dir DIR]
+
+Runs presigned NSEC/NSEC3 cases and memory online-signing (NSEC) cases.
 
 Environment:
   DNSSEC_EVIDENCE_DIR   evidence directory (default: docs/profiling/results/<UTC>/dnssec-conformance)
@@ -81,6 +90,7 @@ NETWORK=pdns-dnssec-conformance-net-$RUN_ID
 SERVER_NSEC=pdns-dnssec-conformance-nsec-$RUN_ID
 SERVER_NSEC3=pdns-dnssec-conformance-nsec3-$RUN_ID
 SERVER_BROKEN=pdns-dnssec-conformance-broken-$RUN_ID
+SERVER_ONLINE=pdns-dnssec-conformance-online-$RUN_ID
 
 PASS_COUNT=0
 FAIL_COUNT=0
@@ -92,7 +102,8 @@ AUTH_IMAGE_ID=""
 
 cleanup() {
     set +e
-    docker rm -f "$SERVER_NSEC" "$SERVER_NSEC3" "$SERVER_BROKEN" >/dev/null 2>&1
+    docker rm -f "$SERVER_NSEC" "$SERVER_NSEC3" "$SERVER_BROKEN" "$SERVER_ONLINE" \
+        >/dev/null 2>&1
     docker network rm "$NETWORK" >/dev/null 2>&1
     if [[ $KEEP_WORKDIR != 1 && -n ${WORK_DIR:-} ]]; then
         rm -rf "$WORK_DIR"
@@ -104,6 +115,17 @@ finalize() {
     trap - EXIT
     set +e
     if [[ -n ${EVIDENCE_DIR:-} && -d ${EVIDENCE_DIR:-} ]]; then
+        local presigned_pass presigned_fail online_pass online_fail
+        presigned_pass=$(awk -F'\t' '
+            $1 == "PASS" && ($2 ~ /^nsec-/ || $2 ~ /^nsec3-/ || $2 ~ /^broken-/) { n++ }
+            END { print n + 0 }
+        ' "$RESULTS_FILE")
+        presigned_fail=$(awk -F'\t' '
+            $1 == "FAIL" && ($2 ~ /^nsec-/ || $2 ~ /^nsec3-/ || $2 ~ /^broken-/) { n++ }
+            END { print n + 0 }
+        ' "$RESULTS_FILE")
+        online_pass=$(awk -F'\t' '$1 == "PASS" && $2 ~ /^online-/ { n++ } END { print n + 0 }' "$RESULTS_FILE")
+        online_fail=$(awk -F'\t' '$1 == "FAIL" && $2 ~ /^online-/ { n++ } END { print n + 0 }' "$RESULTS_FILE")
         {
             echo "dnssec-conformance"
             echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -115,6 +137,10 @@ finalize() {
             echo "tools_image_id=$TOOLS_IMAGE_ID"
             echo "auth_image=$AUTH_IMAGE"
             echo "auth_image_id=$AUTH_IMAGE_ID"
+            echo "presigned_pass=$presigned_pass"
+            echo "presigned_fail=$presigned_fail"
+            echo "online_pass=$online_pass"
+            echo "online_fail=$online_fail"
             echo "pass=$PASS_COUNT"
             echo "fail=$FAIL_COUNT"
             if [[ $FAIL_COUNT -eq 0 && $rc -eq 0 ]]; then
@@ -455,6 +481,68 @@ generate_broken() {
     cp "$dir/zone.signed" "$EVIDENCE_DIR/zones/broken.zone.signed"
 }
 
+# Generates an unsigned zone and a BIND-format key bundle for the memory
+# online-signing path. The bundle keeps BIND's cryptokeys-compatible private
+# text verbatim; only the numeric stem and the metadata sidecar are added.
+generate_online() {
+    local dir="$WORK_DIR/gen-online"
+    mkdir -p "$dir/keys-bundle"
+    cp "$REPO_ROOT/tools/dnssec-conformance/zones/zone-nsec.in" "$dir/zone.unsigned"
+    if ! docker run --rm --user "$(id -u):$(id -g)" -v "$dir:/work" -w /work \
+        "$TOOLS_IMAGE" bash -lc '
+            set -euo pipefail
+            export TZ=UTC
+            ksk=$(dnssec-keygen -q -a ECDSAP256SHA256 -f KSK -n ZONE dnssec.example.)
+            zsk=$(dnssec-keygen -q -a ECDSAP256SHA256 -n ZONE dnssec.example.)
+            # Keep the original K*.key files at the work-dir root so the same
+            # trust-anchor extraction as the presigned fixture can read the KSK.
+            mkdir -p keys-bundle
+            cp "$ksk.key" keys-bundle/1.key
+            cp "$ksk.private" keys-bundle/1.private
+            cp "$zsk.key" keys-bundle/2.key
+            cp "$zsk.private" keys-bundle/2.private
+            printf "active=true\npublished=true\nttl=300\ndomain_id=1\nzone=dnssec.example.\n" > keys-bundle/1.meta
+            printf "active=true\npublished=true\nttl=300\ndomain_id=1\nzone=dnssec.example.\n" > keys-bundle/2.meta
+            chmod 0644 keys-bundle/1.key keys-bundle/1.meta keys-bundle/2.key keys-bundle/2.meta
+            chmod 0600 keys-bundle/1.private keys-bundle/2.private
+            test -s keys-bundle/1.key
+            test -s keys-bundle/1.private
+            test -s keys-bundle/2.key
+            test -s keys-bundle/2.private
+        ' >"$EVIDENCE_DIR/logs/gen-online.log" 2>&1; then
+        echo "online-signing key generation failed; see $EVIDENCE_DIR/logs/gen-online.log" >&2
+        return 1
+    fi
+    write_anchor "$dir" "$EVIDENCE_DIR/zones/online"
+    cp "$dir/zone.unsigned" "$EVIDENCE_DIR/zones/online.zone"
+    mkdir -p "$EVIDENCE_DIR/zones/online.keys"
+    cp "$dir"/keys-bundle/*.key "$dir"/keys-bundle/*.meta \
+        "$EVIDENCE_DIR/zones/online.keys/"
+}
+
+# Builds two deliberately unusable bundles for startup fail-closed controls:
+# one has no active key, one has a group/world-readable private file.
+generate_online_negative_bundles() {
+    local source="$WORK_DIR/gen-online/keys-bundle"
+    local dir
+
+    dir="$WORK_DIR/gen-online-unready"
+    mkdir -p "$dir/keys-bundle"
+    cp "$WORK_DIR/gen-online/zone.unsigned" "$dir/zone.unsigned"
+    cp "$source/1.key" "$source/1.private" "$dir/keys-bundle/"
+    printf 'active=false\npublished=true\nttl=300\n' >"$dir/keys-bundle/1.meta"
+    chmod 0644 "$dir/keys-bundle/1.key" "$dir/keys-bundle/1.meta"
+    chmod 0600 "$dir/keys-bundle/1.private"
+
+    dir="$WORK_DIR/gen-online-badperm"
+    mkdir -p "$dir/keys-bundle"
+    cp "$WORK_DIR/gen-online/zone.unsigned" "$dir/zone.unsigned"
+    cp "$source/1.key" "$source/1.private" "$dir/keys-bundle/"
+    printf 'active=true\npublished=true\nttl=300\n' >"$dir/keys-bundle/1.meta"
+    chmod 0644 "$dir/keys-bundle/1.key" "$dir/keys-bundle/1.meta"
+    chmod 0644 "$dir/keys-bundle/1.private"
+}
+
 create_network() {
     docker network rm "$NETWORK" >/dev/null 2>&1 || true
     docker network create "$NETWORK" >/dev/null
@@ -467,6 +555,18 @@ start_server() {
         -v "$dir:/zones:ro" "$AUTH_IMAGE" \
         --listen "0.0.0.0:$PORT" --zone-file /zones/zone.signed --origin "$ZONE" \
         >/dev/null; then
+        echo "failed to start container $name" >&2
+        return 1
+    fi
+}
+
+start_online_server() {
+    local name=$1 dir=$2
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    if ! docker run -d --network "$NETWORK" --name "$name" \
+        -v "$dir:/zones:ro" "$AUTH_IMAGE" \
+        --listen "0.0.0.0:$PORT" --zone-file /zones/zone.unsigned --origin "$ZONE" \
+        --dnssec-key-bundle /zones/keys-bundle >/dev/null; then
         echo "failed to start container $name" >&2
         return 1
     fi
@@ -491,6 +591,44 @@ wait_server() {
     docker logs "$name" >"$EVIDENCE_DIR/logs/$name.container.log" 2>&1 || true
     echo "container $name did not become ready" >&2
     return 1
+}
+
+# Runs auth-server with an unusable bundle and asserts that it exits non-zero
+# before logging the "starting authoritative data plane" message. The container
+# gets no network and no published port, so a regression cannot answer queries.
+expect_startup_failure() {
+    local label=$1 dir=$2
+    shift 2
+    local name="pdns-dnssec-conformance-startup-${label}-${RUN_ID}"
+    local wait_rc=0
+    local wait_out=""
+    local running="false"
+
+    begin_case "$label"
+    LAST_LOG="$EVIDENCE_DIR/logs/${label}.log"
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    if ! docker run -d --network none --name "$name" -v "$dir:/zones:ro" \
+        "$AUTH_IMAGE" --listen 127.0.0.1:0 --zone-file /zones/zone.unsigned \
+        --origin "$ZONE" "$@" >/dev/null; then
+        bad "failed to launch the auth-server container"
+        end_case
+        return
+    fi
+    wait_out=$(timeout "$TOOL_TIMEOUT" docker wait "$name" 2>/dev/null) || wait_rc=$?
+    running=$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo false)
+    docker logs "$name" >"$LAST_LOG" 2>&1 || true
+    LAST_OUT=$(cat "$LAST_LOG")
+    docker rm -f "$name" >/dev/null 2>&1 || true
+
+    if [[ $wait_rc -eq 124 || $running == true ]]; then
+        bad "server kept running instead of failing startup"
+    elif [[ $wait_rc -ne 0 ]]; then
+        bad "docker wait failed (status $wait_rc)"
+    elif [[ $wait_out == 0 ]]; then
+        bad "server exited successfully instead of failing closed"
+    fi
+    check_not_contains "starting authoritative data plane"
+    end_case
 }
 
 write_unbound_config() {
@@ -534,20 +672,28 @@ if ! generate_nsec3; then
     exit 1
 fi
 generate_broken
+if ! generate_online; then
+    exit 1
+fi
+generate_online_negative_bundles
 
 create_network
 echo "starting servers on internal port $PORT"
 start_server "$SERVER_NSEC" "$WORK_DIR/gen-nsec"
 start_server "$SERVER_NSEC3" "$WORK_DIR/gen-nsec3"
 start_server "$SERVER_BROKEN" "$WORK_DIR/gen-broken"
+start_online_server "$SERVER_ONLINE" "$WORK_DIR/gen-online"
 if ! wait_server "$SERVER_NSEC"; then exit 1; fi
 if ! wait_server "$SERVER_NSEC3"; then exit 1; fi
 if ! wait_server "$SERVER_BROKEN"; then exit 1; fi
+if ! wait_server "$SERVER_ONLINE"; then exit 1; fi
 
 NSEC_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$SERVER_NSEC")
 NSEC3_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$SERVER_NSEC3")
+ONLINE_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$SERVER_ONLINE")
 write_unbound_config "$WORK_DIR/gen-nsec" gen-nsec "$NSEC_IP"
 write_unbound_config "$WORK_DIR/gen-nsec3" gen-nsec3 "$NSEC3_IP"
+write_unbound_config "$WORK_DIR/gen-online" gen-online "$ONLINE_IP"
 
 # ---------------------------------------------------------------------------
 # Cases: NSEC zone (BIND signer)
@@ -947,6 +1093,217 @@ case_broken_signed_control() {
 case_broken_missing_signature_dig
 case_broken_missing_signature_delv
 case_broken_signed_control
+
+# ---------------------------------------------------------------------------
+# Cases: memory online signing (unsigned zone + BIND key bundle, NSEC denial)
+# ---------------------------------------------------------------------------
+
+# Independent validators: positive, NODATA, NXDOMAIN, wildcard, DNAME.
+delv_case online-positive-a-udp gen-online "$SERVER_ONLINE" www.dnssec.example. A positive udp 192.0.2.10
+delv_case online-positive-a-tcp gen-online "$SERVER_ONLINE" www.dnssec.example. A positive tcp 192.0.2.10
+delv_case online-positive-aaaa gen-online "$SERVER_ONLINE" www.dnssec.example. AAAA positive udp "2001:db8::10"
+delv_case online-positive-mx gen-online "$SERVER_ONLINE" dnssec.example. MX positive udp "10 mail.dnssec.example."
+delv_case online-positive-txt gen-online "$SERVER_ONLINE" dnssec.example. TXT positive udp "conformance"
+delv_case online-nodata-exact gen-online "$SERVER_ONLINE" txtonly.dnssec.example. A negative udp
+delv_case online-nodata-ent gen-online "$SERVER_ONLINE" ent.dnssec.example. A negative udp
+delv_case online-nxdomain gen-online "$SERVER_ONLINE" missing.dnssec.example. A negative udp
+delv_case online-nxdomain-tcp gen-online "$SERVER_ONLINE" missing.dnssec.example. A negative tcp
+delv_case online-wildcard-a gen-online "$SERVER_ONLINE" foo.wild.dnssec.example. A positive udp 192.0.2.99
+delv_case online-wildcard-nodata gen-online "$SERVER_ONLINE" foo.wild.dnssec.example. AAAA negative udp
+delv_case online-dname gen-online "$SERVER_ONLINE" bot.dname.dnssec.example. A positive udp 192.0.2.77
+delv_case online-dnskey gen-online "$SERVER_ONLINE" dnssec.example. DNSKEY positive udp
+
+case_online_do0_a() {
+    begin_case online-do0-a
+    run_dig online-do0-a "$SERVER_ONLINE" www.dnssec.example. A
+    check_contains "status: NOERROR"
+    check_rr www.dnssec.example. A 192.0.2.10
+    check_no_rrsig
+    check_no_do_flag
+    end_case
+}
+
+case_online_do1_a() {
+    begin_case online-do1-a
+    run_dig online-do1-a "$SERVER_ONLINE" +dnssec www.dnssec.example. A
+    check_contains "status: NOERROR"
+    check_rr www.dnssec.example. A 192.0.2.10
+    check_rrsig www.dnssec.example. A
+    check_do_flag
+    end_case
+}
+
+case_online_do0_nodata() {
+    begin_case online-do0-nodata
+    run_dig online-do0-nodata "$SERVER_ONLINE" txtonly.dnssec.example. A
+    check_contains "status: NOERROR"
+    check_rr dnssec.example. SOA
+    check_no_rrsig
+    check_no_dnssec_types
+    check_no_do_flag
+    end_case
+}
+
+case_online_do1_nodata_proof() {
+    begin_case online-do1-nodata-proof
+    run_dig online-do1-nodata-proof "$SERVER_ONLINE" +dnssec txtonly.dnssec.example. A
+    check_contains "status: NOERROR"
+    check_rr dnssec.example. SOA
+    check_rr txtonly.dnssec.example. NSEC
+    check_rrsig txtonly.dnssec.example. NSEC
+    check_rrsig dnssec.example. SOA
+    check_do_flag
+    end_case
+}
+
+case_online_do0_nxdomain() {
+    begin_case online-do0-nxdomain
+    run_dig online-do0-nxdomain "$SERVER_ONLINE" missing.dnssec.example. A
+    check_contains "status: NXDOMAIN"
+    check_rr dnssec.example. SOA
+    check_no_rrsig
+    check_no_dnssec_types
+    check_no_do_flag
+    end_case
+}
+
+case_online_do1_nxdomain_proof() {
+    begin_case online-do1-nxdomain-proof
+    run_dig online-do1-nxdomain-proof "$SERVER_ONLINE" +dnssec missing.dnssec.example. A
+    check_contains "status: NXDOMAIN"
+    check_rr dnssec.example. SOA
+    check_regex '^[^;].*[[:space:]]NSEC[[:space:]]'
+    check_regex '^[^;].*[[:space:]]RRSIG[[:space:]]+NSEC[[:space:]]'
+    check_rrsig dnssec.example. SOA
+    check_do_flag
+    end_case
+}
+
+case_online_dnskey_do0() {
+    begin_case online-dnskey-do0
+    run_dig online-dnskey-do0 "$SERVER_ONLINE" dnssec.example. DNSKEY
+    check_contains "status: NOERROR"
+    check_rr dnssec.example. DNSKEY
+    check_no_rrsig
+    check_no_do_flag
+    end_case
+}
+
+case_online_dnskey_do1() {
+    begin_case online-dnskey-do1
+    run_dig online-dnskey-do1 "$SERVER_ONLINE" +dnssec dnssec.example. DNSKEY
+    check_contains "status: NOERROR"
+    check_rr dnssec.example. DNSKEY
+    check_rrsig dnssec.example. DNSKEY
+    check_do_flag
+    end_case
+}
+
+case_online_rrsig_explicit() {
+    begin_case online-rrsig-explicit-do0
+    run_dig online-rrsig-explicit-do0 "$SERVER_ONLINE" www.dnssec.example. RRSIG
+    check_contains "status: NOERROR"
+    check_rr www.dnssec.example. RRSIG
+    check_not_regex '^[^;].*[[:space:]]A[[:space:]]+192\.0\.2\.10'
+    check_no_do_flag
+    end_case
+}
+
+case_online_nsec_explicit() {
+    begin_case online-nsec-explicit-do1
+    run_dig online-nsec-explicit-do1 "$SERVER_ONLINE" +dnssec www.dnssec.example. NSEC
+    check_contains "status: NOERROR"
+    check_rr www.dnssec.example. NSEC
+    check_rrsig www.dnssec.example. NSEC
+    check_do_flag
+    end_case
+}
+
+case_online_wildcard_proof() {
+    begin_case online-wildcard-do1-proof
+    run_dig online-wildcard-do1-proof "$SERVER_ONLINE" +dnssec foo.wild.dnssec.example. A
+    check_contains "status: NOERROR"
+    check_rr foo.wild.dnssec.example. A 192.0.2.99
+    check_rrsig foo.wild.dnssec.example. A
+    check_regex '^[^;].*[[:space:]]NSEC[[:space:]]'
+    check_do_flag
+    end_case
+}
+
+case_online_wildcard_do0() {
+    begin_case online-wildcard-do0-strip
+    run_dig online-wildcard-do0-strip "$SERVER_ONLINE" foo.wild.dnssec.example. A
+    check_contains "status: NOERROR"
+    check_rr foo.wild.dnssec.example. A 192.0.2.99
+    check_no_rrsig
+    check_no_dnssec_types
+    check_no_do_flag
+    end_case
+}
+
+case_online_kdig_tcp() {
+    begin_case online-kdig-tcp
+    run_tool online-kdig-tcp kdig +tcp +dnssec @"$SERVER_ONLINE" -p "$PORT" www.dnssec.example. A
+    check_rc 0
+    check_contains "status: NOERROR"
+    check_rr www.dnssec.example. A 192.0.2.10
+    check_rrsig www.dnssec.example. A
+    check_do_flag
+    end_case
+}
+
+case_online_do0_a
+case_online_do1_a
+case_online_do0_nodata
+case_online_do1_nodata_proof
+case_online_do0_nxdomain
+case_online_do1_nxdomain_proof
+case_online_dnskey_do0
+case_online_dnskey_do1
+case_online_rrsig_explicit
+case_online_nsec_explicit
+case_online_wildcard_proof
+case_online_wildcard_do0
+case_online_kdig_tcp
+
+unbound_case online-unbound-positive gen-online www.dnssec.example. A 192.0.2.10
+unbound_case online-unbound-nxdomain gen-online missing.dnssec.example. A NXDOMAIN
+unbound_case online-unbound-wildcard gen-online foo.wild.dnssec.example. A 192.0.2.99
+unbound_case online-unbound-dname gen-online bot.dname.dnssec.example. A 192.0.2.77
+
+drill_case online-drill-positive "$SERVER_ONLINE" gen-online www.dnssec.example. A
+drill_case online-drill-nxdomain "$SERVER_ONLINE" gen-online missing.dnssec.example. A
+drill_case online-drill-wildcard "$SERVER_ONLINE" gen-online foo.wild.dnssec.example. A
+
+# Documented limitation: online signing does not implement referral proofs.
+case_online_referral_servfail() {
+    begin_case online-referral-servfail
+    run_dig online-referral-servfail "$SERVER_ONLINE" +dnssec www.child.dnssec.example. A
+    check_contains "status: SERVFAIL"
+    check_contains "ANSWER: 0"
+    check_not_contains "192.0.2"
+    end_case
+}
+
+case_online_referral_delv_servfail() {
+    begin_case online-referral-delv-servfail
+    run_delv online-referral-delv-servfail "$SERVER_ONLINE" gen-online udp www.child.dnssec.example. A
+    check_contains "resolution failed"
+    check_not_contains "fully validated"
+    end_case
+}
+
+case_online_referral_servfail
+case_online_referral_delv_servfail
+
+# Fail-closed startup controls. None of these bundles may produce a running,
+# unsigned server.
+expect_startup_failure online-startup-missing-bundle "$WORK_DIR/gen-online" \
+    --dnssec-key-bundle /zones/missing-keys
+expect_startup_failure online-startup-unready-bundle "$WORK_DIR/gen-online-unready" \
+    --dnssec-key-bundle /zones/keys-bundle
+expect_startup_failure online-startup-insecure-private "$WORK_DIR/gen-online-badperm" \
+    --dnssec-key-bundle /zones/keys-bundle
 
 # ---------------------------------------------------------------------------
 # Summary

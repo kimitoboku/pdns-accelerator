@@ -1,0 +1,7 @@
+;; resolution failed: ncache nxrrset
+; negative response, fully validated
+; www.dnssec.example.	300	IN	\-TXT	;-$NXRRSET
+; www.dnssec.example. RRSIG NSEC ...
+; www.dnssec.example. NSEC dnssec.example. A AAAA RRSIG NSEC
+; dnssec.example. SOA ns1.dnssec.example. hostmaster.dnssec.example. 2026120601 3600 600 86400 300
+; dnssec.example. RRSIG SOA ...

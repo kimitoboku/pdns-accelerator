@@ -1,0 +1,9 @@
+;; Number of trusted keys: 1
+;; Chasing: child.dnssec.example. DS
+
+
+DNSSEC Trust tree:
+child.dnssec.example. (DS)
+|---dnssec.example. (DNSKEY keytag: 21571 alg: 13 flags: 256)
+    |---dnssec.example. (DNSKEY keytag: 23888 alg: 13 flags: 257)
+;; Chase successful

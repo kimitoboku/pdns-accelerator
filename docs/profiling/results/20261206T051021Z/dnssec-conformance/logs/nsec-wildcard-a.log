@@ -1,0 +1,3 @@
+; fully validated
+foo.wild.dnssec.example. 300	IN	A	192.0.2.99
+foo.wild.dnssec.example. 300	IN	RRSIG	A 13 3 300 20270105051103 20261206041103 21571 dnssec.example. YNP71hh1wd9uQVL/l55V/hU1US8U2H1zr5WuaKVR731v20wK/z4ssZ8j FgxsDFA8KN6qyCuEfDTa+unE9foE3Q==

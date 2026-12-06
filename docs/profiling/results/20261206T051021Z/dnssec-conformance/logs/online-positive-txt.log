@@ -1,0 +1,3 @@
+; fully validated
+dnssec.example.		300	IN	TXT	"conformance"
+dnssec.example.		300	IN	RRSIG	TXT 13 2 300 20261206061000 20261206050500 36966 dnssec.example. J5dHUsM4WN7wfQj3a3LCXibdgUj0HS1g1AK7SpcIKS7RDtz/Dijky8wy vJ2/sP9lUJ1uvfwDuAndKIfWtwbXww==

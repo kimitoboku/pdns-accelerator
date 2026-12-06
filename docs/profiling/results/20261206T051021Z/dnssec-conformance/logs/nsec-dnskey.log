@@ -1,0 +1,5 @@
+; fully validated
+dnssec.example.		300	IN	DNSKEY	256 3 13 ivNc4UE2d+QUmBSkPh/c7nXIVZCCRcaSe1ae4oCoy2tr1D6depFQ5ZG4 Z7x3DRhBNdKiHXxvpDLBRJRgS8tXzw==  ; ZSK; alg = ECDSAP256SHA256 ; key id = 21571
+dnssec.example.		300	IN	DNSKEY	257 3 13 kzDMglTmH7ENtayH5xulkczbtcm3QS8lwtg4D8cC5EucdMbFjtLSRZkz VSI3bSSzXIhzLaxsbUZKNZIUpIC1zQ==  ; KSK; alg = ECDSAP256SHA256 ; key id = 23888
+dnssec.example.		300	IN	RRSIG	DNSKEY 13 2 300 20270105051103 20261206041103 21571 dnssec.example. vHIIlv1iOWg72egY43dRka3R/XmsYHXm6FeVKLkouWltbjActRwSFyRW Wg9g8dS09Yb60Z6fnwuADUnojt+jkA==
+dnssec.example.		300	IN	RRSIG	DNSKEY 13 2 300 20270105051103 20261206041103 23888 dnssec.example. 8obeRdlztdvqoeLg5JHycimQQSZ8X9q2lIdISGoM5ZGf4ZouvATbE02C j4NsrHCssv2Yeiob7djZiITJ5z6p+w==
