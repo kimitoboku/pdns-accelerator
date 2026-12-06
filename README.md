@@ -20,6 +20,16 @@ Current implementation architecture: `docs/architecture.md`
 > public-readiness gate are in `docs/TODO.md`; deferred P6/P5/P7 evidence is in
 > `docs/profiling/p6-hardening.md`. This is not production-ready.
 
+## Documentation
+
+- `docs/architecture.md` — implemented components and runtime flows.
+- `docs/operations.md` — runtime modes, configuration, rollback, and failure behavior.
+- `docs/limitations.md` — experimental scope and known gaps.
+- `docs/benchmarking.md` — smoke/evidence/production distinctions and harnesses.
+- `docs/project.md` — maintainership, support, versioning, and release cadence.
+- `docs/adr/README.md` — architecture decision index.
+- `docs/TODO.md` — authoritative remaining work and OSS gate.
+
 ## Current status
 
 | Area | State | Notes |
@@ -44,7 +54,7 @@ Current implementation architecture: `docs/architecture.md`
 | Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
 | Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
 | Benchmarks / 72h soak | Harness + 5-rep 1M smoke | 1M 5-rep and quick-matrix evidence exist; 10M, production baseline, and 72h soak are deferred |
-| Deferred P6/P5/P7 | Marked | 10M, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, GitHub run, online DNSSEC signing, MySQL CDC/handler 0-RPC |
+| Deferred P6/P5/P7 | Marked | 10M, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, expanded remote CI run, online DNSSEC signing, MySQL CDC/handler 0-RPC |
 
 ## What works now
 
@@ -84,6 +94,8 @@ Current implementation architecture: `docs/architecture.md`
 ## Known limits and non-goals
 
 - MySQL C++ ABI stays in the plugin; no MySQL internal API is exposed to Rust.
+  Plugin binary and handler image distribution are under external legal review;
+  no such artifact is published.
 - No production SQL fallback. The SQL adapter is comparison-only.
 - P4 positive lookups use candidate-name index seeks. Descendant/ENT checks
   use the optional reverse-name suffix index from ADR 0007. Without that
@@ -125,6 +137,7 @@ crates/
 mysql-plugin/adapter/ # C++ handler adapter, golden tests, fault probe
 tools/               # load generator, matrix, large-zone, baseline, soak, fuzz seeds
 fuzz/                # cargo-fuzz targets and seed corpus
+deny.toml            # dependency-license policy (default + fuzz)
 deploy/              # MySQL 8.4 compose + PowerDNS-shaped schema/seed
 docs/TODO.md         # roadmap, milestones, OSS publication gate
 docs/adr/            # accepted decisions and open gates
@@ -257,8 +270,10 @@ PDNS_FALLBACK_TEST_CONFIRM=1 make test-handler-fallback
 ```
 
 `make ci-check` runs the local CI-equivalent checks (fmt, clippy, tests,
-SQL-feature clippy, fuzz-harness check, compose config). GitHub Actions still
-needs a remote run.
+SQL-feature clippy, cargo-deny, fuzz-harness check, compose config). The base
+GitHub Actions workflow has run on `main`; the expanded SQL differential, C++
+golden/ASan, MSRV, license-audit, and secret-scan jobs await their first remote
+run.
 
 The handler suite builds the MySQL 8.4.13 plugin and runs:
 

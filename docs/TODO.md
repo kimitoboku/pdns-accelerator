@@ -7,9 +7,9 @@ current state; `docs/profiling/p6-hardening.md` holds benchmark/fuzz/soak
 evidence and deferred measurement items; ADRs hold accepted decisions.
 
 Initial OSS hygiene files (licenses, NOTICE/THIRD_PARTY, SECURITY, CONTRIBUTING,
-CoC, CHANGELOG, templates, toolchain pin) now exist. Legal review, remote CI,
-dependency-license audit, SBOM/provenance, and release automation are still
-open; file existence is not an OSS release.
+CoC, CHANGELOG, templates, toolchain pin) now exist. The expanded remote CI run,
+SBOM/provenance, and release automation are still open; the legal/license review
+is deferred by the owner for now. File existence is not an OSS release.
 
 ## Current baseline
 
@@ -35,7 +35,8 @@ Not implemented or not yet evidenced:
 - MySQL CDC/GTID handoff, automatic publication barriers, handler 0-RPC.
 - PowerDNS call-graph profile, 10M-record run, cold/warm/full matrix,
   coverage-guided fuzz campaign, 1h/72h soak, full-mysqld sanitizer.
-- GitHub Actions remote execution and OSS publication gates.
+- GitHub Actions remote execution of the full CI matrix and OSS publication
+  gates.
 
 Do not convert any item below into a claim until its verification command has
 actually been run and its evidence is recorded.
@@ -133,8 +134,10 @@ require the legal/license gate to pass before any binary or source release.
 - [ ] Run `make soak-1h` and record evidence.
 - [ ] Run a coverage-guided fuzz campaign with cargo-fuzz/nightly and record
       corpus/crash triage.
-- [ ] Run the GitHub Actions workflow on a real remote, then enable branch
-      protection.
+- [x] Run the existing CI workflow on GitHub (`main` run `47537585083`,
+      2026-12-05, success).
+- [ ] Extend remote CI to the SQL differential, C++ golden/ASan, and
+      dependency-license jobs, then enable branch protection.
 - [ ] Execute a 72h soak only when the shorter runs are stable.
 - [ ] Add raw results under `docs/profiling/results/<timestamp>/`; do not edit a
       captured result directory.
@@ -145,11 +148,15 @@ require the legal/license gate to pass before any binary or source release.
 
 - [ ] Legal review of distributing a dynamic MySQL server plugin and any MySQL
       source-derived binary; document GPL implications and distribution model.
+      An internal review package is kept locally and is not published; external
+      sign-off is still pending.
+- [x] Prepare an internal review package: artifact inventory, distribution
+      options, interim policy, and counsel questions.
 - [ ] Review PowerDNS schema/image/seed licensing and attribution.
 - [x] Add root `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, and third-party
       notices; reconcile with `Cargo.toml` `MIT OR Apache-2.0`.
-- [ ] Run a dependency/license audit (`cargo-deny` or equivalent) and add it to
-      CI.
+- [x] Run a dependency/license audit (`cargo-deny` or equivalent) and add it to
+      CI. Root and fuzz workspaces pass; CI runs both.
 - [ ] Decide whether the C++ plugin is in this repository, a separate
       distribution, or not shipped as a binary until legal sign-off.
 
@@ -157,9 +164,11 @@ require the legal/license gate to pass before any binary or source release.
 
 - [x] Add `SECURITY.md`: supported versions, vulnerability reporting, threat
       model, and an explicit "not production-ready" statement.
-- [ ] Scan for secrets/private URLs/keys; remove `.DS_Store` and other local
-      artifacts from the repository.
-- [ ] Audit logging/metrics for QNAME, source IP, keys, and RDATA leakage.
+- [x] Scan for secrets/private URLs/keys; remove `.DS_Store` and other local
+      artifacts from the repository. `gitleaks` is clean on history and the
+      working tree; CI runs a secret-scan job.
+- [x] Audit logging/metrics for QNAME, source IP, keys, and RDATA leakage.
+      Removed the TCP peer-IP debug field; handler metrics stay aggregate-only.
 - [x] Add Dependabot and a documented dependency-update policy.
 - [ ] Add SBOM/provenance generation for release artifacts.
 
@@ -170,19 +179,26 @@ require the legal/license gate to pass before any binary or source release.
 - [x] Add `CODE_OF_CONDUCT.md`, issue templates, and pull-request template.
 - [x] Add an architecture page (`docs/architecture.md`) with current
       components, runtime modes, data flows, and limitations.
-- [ ] Add deployment, operations, rollback, and limitations pages; link ADRs
-      and current status from each page.
-- [ ] Add an ADR index and a short "what is experimental" page.
-- [ ] Add benchmark methodology and clearly separate smoke data, evidence, and
-      production claims.
-- [ ] Define maintainers, support expectations, release cadence, and versioning
-      (0.x experimental is acceptable if labelled).
+- [x] Add deployment, operations, rollback, and limitations pages; link ADRs
+      and current status from each page (`docs/operations.md`,
+      `docs/limitations.md`).
+- [x] Add an ADR index (`docs/adr/README.md`) and a short "what is
+      experimental" page (`docs/limitations.md`).
+- [x] Add benchmark methodology and clearly separate smoke data, evidence, and
+      production claims (`docs/benchmarking.md`).
+- [x] Define maintainers, support expectations, release cadence, and versioning
+      (0.x experimental is acceptable if labelled) in `docs/project.md`.
 
 ### CI and release
 
-- [ ] Run `make ci-check` on GitHub, plus SQL-feature/differential service,
-      C++ golden/ASan, fuzz-check, compose config, and cargo-deny.
-- [ ] Add a Rust MSRV job (1.87) and stable/current toolchain coverage.
+- [x] Run the `make ci-check`-equivalent steps (fmt, clippy, tests, SQL
+      clippy, fuzz check, compose config) on GitHub.
+- [x] Add SQL differential service, C++ golden/ASan, and cargo-deny jobs to the
+      workflow.
+- [ ] Run the expanded workflow remotely and confirm all new jobs are green.
+- [x] Add a Rust MSRV job (1.87, plus 1.89 for the SQL feature).
+- [ ] Add a stable-channel toolchain job; the pinned current toolchain (1.95)
+      is already tested.
 - [ ] Add a release workflow: tag, changelog, checksums, signed image/artifact,
       Docker image publishing, and provenance attestation.
 - [x] Add `CHANGELOG.md` and release notes that state the experimental status,
@@ -190,7 +206,9 @@ require the legal/license gate to pass before any binary or source release.
 - [ ] Verify reproducibility of the MySQL source pin, Cargo lockfile, and
       container builds.
 - [ ] Review GitHub repository metadata, description, topics, and license
-      display before public announcement.
+      display before public announcement. Current state: repository is public,
+      description/topics are empty, and GitHub shows Apache-2.0 only rather
+      than `MIT OR Apache-2.0`.
 
 ### OSS release gate
 
@@ -231,10 +249,11 @@ Do not announce an OSS release until all are true:
 
 ## Immediate priority
 
-1. Start the M3 legal/license review, especially the MySQL plugin distribution
-   question. This is the largest OSS publication blocker.
-2. Complete the remaining OSS hygiene/CI items: legal review, remote CI,
-   dependency-license audit, SBOM/provenance, and release automation.
+1. The legal/license review is deferred by the owner for now. Keep the plugin
+   binary and handler image unpublished and revisit the review before any
+   release; the M3 gate remains open.
+2. Finish the OSS hygiene/CI items: first remote run of the expanded workflow,
+   SBOM/provenance, and release automation.
 3. Record an ADR for the P5 online-signing key boundary, then implement the
    smallest fail-closed key/cache slice.
 4. Record an ADR for P7 CDC/publication semantics before writing CDC code.

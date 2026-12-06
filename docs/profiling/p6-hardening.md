@@ -107,7 +107,7 @@ These are marked deferred rather than claimed complete.
 | 72h soak | Wall-clock duration | `make soak SOAK_DURATION_HOURS=72`; short smoke only |
 | Full-mysqld+plugin ASan/UBSan | Full server build cost; current ASan/UBSan covers only C++ core/golden tests | C++ core/golden sanitizer build in the adapter image; no full mysqld sanitizer build |
 | PowerDNS call-graph/source counters | macOS Docker lacks the perf/eBPF/source-instrumentation setup; SQL baseline is not a call graph | `docs/profiling/p4-powerdns-baseline.md` |
-| GitHub Actions execution | Requires a GitHub remote run | `.github/workflows/ci.yml` |
+| Expanded GitHub Actions execution | Base workflow ran on `main` (2026-12-05); SQL/C++/MSRV/license/secret jobs need a remote run | `.github/workflows/ci.yml` |
 | P5 DNSSEC conformance/online signing | Presigned NSEC/NSEC3 serving exists; online signing, key loading, signature cache/rollover, validating-resolver conformance, and NSEC3 Opt-Out fixtures are open | `crates/auth-dnssec`, ADR 0008, C++/SQL DNSSEC differentials |
 | P7 MySQL CDC / handler 0-RPC | Full-build immutable snapshot + explicit generation publication exist; CDC/GTID handoff, automatic barriers, signed proof index, and handler fast path are open | `crates/name-index`, ADR 0009, `auth-server --name-index` |
 

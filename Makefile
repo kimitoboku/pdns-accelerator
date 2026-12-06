@@ -1,4 +1,4 @@
-.PHONY: build test test-fault test-sql test-sql-legacy test-handler test-handler-fallback bench bench-large bench-matrix large-zone evidence profile-pdns soak soak-1h fuzz fuzz-10m fuzz-seeds fuzz-check ci-check fmt clippy check run mysql-up mysql-down handler-up handler-down handler-reset stack-up stack-down stack-reset down
+.PHONY: build test test-fault test-sql test-sql-legacy test-handler test-handler-fallback bench bench-large bench-matrix large-zone evidence profile-pdns soak soak-1h fuzz fuzz-10m fuzz-seeds fuzz-check deny secret-scan ci-check fmt clippy check run mysql-up mysql-down handler-up handler-down handler-reset stack-up stack-down stack-reset down
 
 build:
 	cargo build --workspace
@@ -144,11 +144,19 @@ fuzz:
 fuzz-10m:
 	$(MAKE) fuzz FUZZ_SECONDS=600
 
+deny:
+	cargo deny check
+	cd fuzz && cargo deny --config ../deny.toml check
+
+secret-scan:
+	gitleaks dir . --redact --no-banner
+
 ci-check:
 	cargo fmt --all -- --check
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo test --workspace
 	cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+	$(MAKE) deny
 	$(MAKE) fuzz-check
 	docker compose -f deploy/docker-compose.yml config >/dev/null
 

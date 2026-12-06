@@ -1,3 +1,7 @@
+# Local-only working notes (not published)
+/docs/inital_design/
+/docs/legal/
+
 /target
 **/*.rs.bk
 .DS_Store

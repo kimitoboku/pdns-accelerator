@@ -3,15 +3,19 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
@@ -25,19 +29,145 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --locked --workspace
 
       - name: Clippy (SQL feature)
-        run: cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+        run: cargo clippy --locked -p auth-storage --features sql --all-targets -- -D warnings
 
       - name: Fuzz harness check
         run: |
           cargo fmt --manifest-path fuzz/Cargo.toml -- --check
-          cargo check --manifest-path fuzz/Cargo.toml --bins
-          cargo clippy --manifest-path fuzz/Cargo.toml --bins -- -D warnings
+          cargo check --locked --manifest-path fuzz/Cargo.toml --bins
+          cargo clippy --locked --manifest-path fuzz/Cargo.toml --bins -- -D warnings
 
       - name: Compose config
         run: docker compose -f deploy/docker-compose.yml config
+
+  msrv:
+    name: MSRV checks
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.87.0"
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Rust 1.87
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.87.0"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: msrv-1.87
+
+      - name: Check workspace (MSRV 1.87)
+        run: cargo check --locked --workspace --all-targets
+
+      # The optional SQL reference adapter pulls `uuid`/`icu` versions that
+      # require 1.89. The default data plane keeps the 1.87 MSRV; the SQL
+      # comparison feature is documented as needing 1.89.
+      - name: Install Rust 1.89 for the SQL feature
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.89.0"
+
+      - name: Check SQL feature (1.89)
+        env:
+          RUSTUP_TOOLCHAIN: "1.89.0"
+        run: cargo check --locked -p auth-storage --features sql --all-targets
+
+  sql-differential:
+    name: SQL differential
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4.13
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: pdns_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ptest --silent"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=40
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run differential
+        env:
+          TEST_MYSQL_URL: mysql://root:test@127.0.0.1:3306/pdns_test
+        run: cargo test --locked -p auth-storage --features sql -- --nocapture
+
+  cpp-golden:
+    name: C++ golden and sanitizers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install compiler and OpenSSL headers
+        run: sudo apt-get update && sudo apt-get install -y g++ libssl-dev
+
+      - name: Build and run golden vectors
+        run: |
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -I mysql-plugin/adapter/src \
+            mysql-plugin/adapter/tests/golden_test.cc \
+            mysql-plugin/adapter/src/protocol.cc \
+            mysql-plugin/adapter/src/wire.cc \
+            mysql-plugin/adapter/src/resolver.cc \
+            -lcrypto -o /tmp/pdns_handler_golden
+          /tmp/pdns_handler_golden
+
+      - name: Build and run ASan/UBSan
+        run: |
+          g++ -std=c++20 -O1 -g -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I mysql-plugin/adapter/src \
+            mysql-plugin/adapter/tests/golden_test.cc \
+            mysql-plugin/adapter/src/protocol.cc \
+            mysql-plugin/adapter/src/wire.cc \
+            mysql-plugin/adapter/src/resolver.cc \
+            -lcrypto -o /tmp/pdns_handler_golden_san
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 /tmp/pdns_handler_golden_san
+
+  license-audit:
+    name: Dependency license audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Check default workspace
+        run: cargo deny check
+
+      - name: Check fuzz workspace
+        run: cd fuzz && cargo deny --config ../deny.toml check
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"

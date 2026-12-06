@@ -24,6 +24,18 @@ pre-release and does not yet have production support.
 - Initial OSS project files: MIT/Apache-2.0 licenses, NOTICE, third-party
   inventory, security policy, contribution guide, code of conduct, changelog,
   GitHub templates, toolchain pin, and editor attributes.
+- Dependency-license policy (`deny.toml`, `cargo-deny`) for the default and fuzz
+  workspaces, plus CI jobs for the SQL differential, C++ golden/ASan, MSRV
+  (1.87 and 1.89), and secret scanning.
+- Operations, limitations, benchmarking, project/versioning, ADR index, and
+  C++ adapter README pages.
+
+### Changed
+
+- Removed the TCP peer-IP field from the debug log to keep the no-source-IP
+  logging invariant.
+- Marked workspace crates `publish = false`; the optional `sql` feature is
+  documented as requiring Rust 1.89.
 
 ### Deferred / not production-ready
 
@@ -32,7 +44,8 @@ pre-release and does not yet have production support.
   indexes, and handler 0-RPC.
 - 10M-record measurements, PowerDNS call-graph profiling, full-mysqld
   sanitizers, 1h/72h soak evidence, and coverage-guided fuzzing.
-- Remote CI/release provenance and the MySQL/PowerDNS legal/license review.
+- The expanded remote CI run, release provenance, and the deferred
+  MySQL/PowerDNS legal/license review.
 
 See `docs/TODO.md` and `docs/profiling/p6-hardening.md` for the authoritative
 remaining work.

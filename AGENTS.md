@@ -91,10 +91,13 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+make deny
 ```
 
 `make check` runs the default fmt/clippy/test plus SQL-feature clippy, but not
-the SQL differential (it needs MySQL). `make test-handler` builds the adapter
+the SQL differential (it needs MySQL). `make ci-check` additionally runs
+`cargo-deny` (install it first) and the fuzz/compose checks; `make secret-scan`
+needs `gitleaks`. `make test-handler` builds the adapter
 image and runs the C++ golden/ASan tests, live memory differential, fault suite,
 and P4
 suffix-index/metric check. `make bench` runs the local DNS load generator against the
@@ -111,9 +114,11 @@ disposable handler DB. `make soak` is a chunked harness; do not claim a 72h run
 unless it was actually executed. `make soak-1h` and `make fuzz-10m` are
 implemented but were not run here. `make fuzz-seeds` regenerates seeds;
 `make fuzz-check` compiles the fuzz crate; `make fuzz` needs cargo-fuzz/nightly.
-`make ci-check` is the local CI-equivalent check; GitHub Actions still needs a
-remote run. `cargo run -p auth-server -- --name-index` builds a P7 generation-1
-snapshot over the memory zone; it is intentionally not wired to handler/SQL.
+`make ci-check` is the local CI-equivalent check. The base GitHub Actions
+workflow has run on `main`; the expanded SQL/C++/MSRV/license/secret jobs still
+need a remote run. `cargo run -p auth-server -- --name-index` builds a P7
+generation-1 snapshot over the memory zone; it is intentionally not wired to
+handler/SQL.
 
 SQL reference differential:
 
@@ -252,8 +257,9 @@ Keep these boundaries; they are the point of the project.
 
 ## Coding conventions
 
-- Rust 2021, workspace MSRV 1.87. Current toolchain is pinned in
-  `versions.lock` (1.95.0).
+- Rust 2021, workspace MSRV 1.87. The optional `sql` comparison feature
+  requires 1.89 because of its dependency tree; CI checks both. Current
+  toolchain is pinned in `versions.lock` (1.95.0).
 - Use `thiserror` for errors, `tracing` for logs, `domain` types for DNS.
 - Prefer small functions and explicit bounds. Keep public types documented.
 - Do not log QNAME, source IP, keys, or RDATA.

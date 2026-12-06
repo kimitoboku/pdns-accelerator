@@ -18,7 +18,10 @@ publication contract, add/update an ADR first.
 
 ## Prerequisites
 
-- Rust 1.95.0 (MSRV 1.87); `rust-toolchain.toml` pins the current toolchain.
+- Rust 1.95.0 (default MSRV 1.87; the optional `sql` feature needs 1.89);
+  `rust-toolchain.toml` pins the current toolchain.
+- `cargo-deny` 0.22 or newer for `make deny` / `make ci-check`.
+- `gitleaks` for the optional `make secret-scan`.
 - MySQL 8.4.13/Docker only for SQL and handler tests.
 - Python 3 for tooling.
 - A C++20 compiler and OpenSSL development headers for the C++ adapter.
@@ -32,8 +35,12 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+make deny
 make ci-check
 ```
+
+`make ci-check` includes the dependency-license audit; install `cargo-deny`
+first. `make secret-scan` requires `gitleaks` and is also run in CI.
 
 For SQL/handler changes, also run the relevant live suite:
 

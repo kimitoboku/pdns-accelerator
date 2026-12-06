@@ -417,12 +417,12 @@ pub async fn serve_tcp<S: AuthoritativeStorage + 'static>(
     policy: TransportPolicy,
 ) -> std::io::Result<()> {
     loop {
-        let (stream, peer) = listener.accept().await?;
+        let (stream, _peer) = listener.accept().await?;
         let storage = Arc::clone(&storage);
         let policy = policy.clone();
         tokio::spawn(async move {
             if let Err(err) = handle_tcp_connection(storage, stream, policy).await {
-                tracing::debug!(%peer, error = %err, "tcp connection closed");
+                tracing::debug!(error = %err, "tcp connection closed");
             }
         });
     }
