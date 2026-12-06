@@ -90,8 +90,15 @@ require the legal/license gate to pass before any binary or source release.
 
 ### DNSSEC conformance
 
-- [ ] Validate positive, NODATA, NXDOMAIN, wildcard, delegation, DS-at-cut, and
-      DNAME responses with independent validating resolvers (BIND/Unbound/Knot).
+- [x] Validate positive, NODATA, NXDOMAIN, wildcard, delegation, DS-at-cut, and
+      DNAME responses with independent validating resolvers (BIND delv, Unbound,
+      and ldns drill). Local evidence and the rerun harness are in
+      `docs/profiling/p5-dnssec-conformance.md` and
+      `tools/dnssec_conformance.sh`.
+- [ ] Repeat the validator matrix with a Knot validating resolver and a
+      recursive resolver that follows referrals end-to-end. The current BIND
+      `delv` and Unbound runs are forwarder-style and the referral response is
+      checked structurally, not followed to the child server.
 - [ ] Add NSEC3 Opt-Out fixtures and DS-absence/delegation proofs.
 - [ ] Verify `NSEC3PARAM`, `NSEC3NARROW`, `PRESIGNED`, and other PowerDNS
       metadata semantics.

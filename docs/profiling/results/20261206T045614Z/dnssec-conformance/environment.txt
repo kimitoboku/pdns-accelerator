@@ -1,0 +1,17 @@
+generated_utc=2026-12-06T04:56:15Z
+host=Linux sparkunn 6.17.0-1014-nvidia #14-Ubuntu SMP PREEMPT_DYNAMIC Tue Mar 17 19:01:40 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+git_rev=807f036c40c2
+docker=29.6.2 client / 29.6.2 server
+compose=Docker Compose version v5.2.0
+ubuntu_image=sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+
+--- tool versions ---
+dnssec-keygen 9.18.39-0ubuntu0.24.04.9-Ubuntu
+dnssec-signzone 9.18.39-0ubuntu0.24.04.9-Ubuntu
+zone signer version 1.8.3 (ldns version 1.8.3)
+delv 9.18.39-0ubuntu0.24.04.9-Ubuntu
+DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu
+drill version 1.8.3 (ldns version 1.8.3)
+kdig (Knot DNS), version 3.3.4
+Version 1.19.2
+Report bugs to unbound-bugs@nlnetlabs.nl or https://github.com/NLnetLabs/unbound/issues

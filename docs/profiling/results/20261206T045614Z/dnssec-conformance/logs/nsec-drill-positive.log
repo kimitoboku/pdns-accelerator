@@ -1,0 +1,9 @@
+;; Number of trusted keys: 1
+;; Chasing: www.dnssec.example. A
+
+
+DNSSEC Trust tree:
+www.dnssec.example. (A)
+|---dnssec.example. (DNSKEY keytag: 37928 alg: 13 flags: 256)
+    |---dnssec.example. (DNSKEY keytag: 13106 alg: 13 flags: 257)
+;; Chase successful

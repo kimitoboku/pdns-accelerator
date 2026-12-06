@@ -13,6 +13,11 @@ The `20261206T042730Z/gtid-spike/` directory is a separate MySQL 8.4.13
 GTID/binlog verification spike, not a performance capture. See
 `docs/profiling/p7-mysql-gtid-spike.md`.
 
+The `20261206T045614Z/dnssec-conformance/` directory is an independent-validator
+DNSSEC conformance capture over the memory `--zone-file` backend, not a
+performance or production-resolver capture. See
+`docs/profiling/p5-dnssec-conformance.md`.
+
 ## What this is (and is not)
 
 The data is **fixture-local smoke and large-zone evidence** gathered against the

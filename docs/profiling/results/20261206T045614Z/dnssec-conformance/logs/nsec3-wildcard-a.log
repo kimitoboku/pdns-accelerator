@@ -1,0 +1,3 @@
+; fully validated
+foo.wild.dnssec.example. 3600	IN	A	192.0.2.99
+foo.wild.dnssec.example. 3600	IN	RRSIG	A 13 3 3600 20270103045616 20261206045616 3821 dnssec.example. +mtO4B7SqLu9GxO6vqTpS2xVRMjtX/gBmnkdB+GP6//SeXJR2WNKkma2 YJpxOWdCZFrmG8OOOjzV9WO+HJp8OQ==

@@ -1,0 +1,28 @@
+; DNSSEC conformance fixture: NSEC, signed with BIND dnssec-signzone.
+; The harness appends a DS record for child.dnssec.example. before signing.
+$ORIGIN dnssec.example.
+$TTL 300
+@ IN SOA ns1 hostmaster 2026120601 3600 600 86400 300
+@ IN NS ns1
+@ IN NS ns2
+@ IN A 192.0.2.1
+@ IN AAAA 2001:db8::1
+@ IN MX 10 mail
+@ IN TXT "conformance"
+ns1 IN A 192.0.2.53
+ns2 IN A 192.0.2.54
+mail IN A 192.0.2.25
+www IN A 192.0.2.10
+www IN AAAA 2001:db8::10
+txtonly IN TXT "only"
+alias IN CNAME www
+*.wild IN A 192.0.2.99
+*.wild IN TXT "wild"
+dname IN DNAME target
+target IN A 192.0.2.42
+*.target IN A 192.0.2.77
+leaf.ent IN A 192.0.2.88
+child IN NS ns.child
+ns.child IN A 192.0.2.60
+insecure IN NS ns.insecure
+ns.insecure IN A 192.0.2.61

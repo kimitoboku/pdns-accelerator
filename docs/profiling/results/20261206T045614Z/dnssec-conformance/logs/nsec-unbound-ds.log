@@ -1,0 +1,4 @@
+[1796532985] libunbound[1:0] notice: init module 0: validator
+[1796532985] libunbound[1:0] notice: init module 1: iterator
+[1796532985] libunbound[1:0] info: generate keytag query _ta-3332.dnssec.example. NULL IN
+child.dnssec.example. has DS record 34166 13 2 1B20A9F5CA3EDF1F7EF4B65BFA8B321EC60A0FD3533FEEF552C0598703B92D41 (secure)

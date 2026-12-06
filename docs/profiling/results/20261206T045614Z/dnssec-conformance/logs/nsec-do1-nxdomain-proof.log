@@ -1,0 +1,15 @@
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 34284
+;; flags: qr aa rd; QUERY: 1, ANSWER: 0, AUTHORITY: 6, ADDITIONAL: 1
+;; WARNING: recursion requested but not available
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags: do; udp: 1232
+;; AUTHORITY SECTION:
+dnssec.example.		300	IN	SOA	ns1.dnssec.example. hostmaster.dnssec.example. 2026120601 3600 600 86400 300
+dnssec.example.		300	IN	RRSIG	SOA 13 2 300 20270105045616 20261206035616 37928 dnssec.example. Be6787zePkm4m0MhlsWYrxwndSLBwkHjzVUe9ZEWMHkK4mb7Fg+DBD8Y eXrbW1Kl5aLiqs0KUjmrDNCak5bKLA==
+mail.dnssec.example.	300	IN	NSEC	ns1.dnssec.example. A RRSIG NSEC
+mail.dnssec.example.	300	IN	RRSIG	NSEC 13 3 300 20270105045616 20261206035616 37928 dnssec.example. yYmEPU21Gl2edpl77Dm//s3UCD43HO0PfafphABcF47FqTQ7x5ZvPZdk MAnhBm5nbE8VbmplqQmui82J7Zk+zw==
+dnssec.example.		300	IN	NSEC	alias.dnssec.example. A NS SOA MX TXT AAAA RRSIG NSEC DNSKEY
+dnssec.example.		300	IN	RRSIG	NSEC 13 2 300 20270105045616 20261206035616 37928 dnssec.example. 8QukKkAnkWfY6jVYVAEl7tao2ugQpRpwv2/adWTHUfj5P1W00jkxfRim 6iGsFL6chO8ecmyjafHwv4pgR2KKPg==
+

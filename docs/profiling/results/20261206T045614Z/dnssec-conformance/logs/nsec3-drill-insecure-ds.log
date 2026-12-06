@@ -1,0 +1,11 @@
+;; Number of trusted keys: 1
+;; Chasing: insecure.dnssec.example. DS
+
+
+DNSSEC Trust tree:
+insecure.dnssec.example. (DS)
+|---Existence is denied by:
+|---5mnch3iaveg1vgr50baksqav6kn8q63b.dnssec.example. (NSEC3)
+    |---dnssec.example. (DNSKEY keytag: 3821 alg: 13 flags: 256)
+        |---dnssec.example. (DNSKEY keytag: 6751 alg: 13 flags: 257)
+;; Chase successful
