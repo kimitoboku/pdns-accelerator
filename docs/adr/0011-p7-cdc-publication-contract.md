@@ -41,6 +41,8 @@ Required server configuration:
 - `log_bin = ON`
 - `binlog_format = ROW`
 - `binlog_row_image = FULL`
+- `binlog_row_metadata = MINIMAL` (the 8.4.13 default); column names and
+  generated-column status come from the schema fingerprint, not event metadata
 - `gtid_mode = ON`
 - `enforce_gtid_consistency = ON`
 - binlog retention longer than the maximum rebuild + catch-up window
@@ -48,19 +50,27 @@ Required server configuration:
 A configuration mismatch disables CDC and the authoritative fast path. It must
 not silently degrade.
 
-Before any CDC code is written, run a MySQL 8.4.13 verification spike for the
-exact APIs and privileges. Candidates to verify, not to assume:
+The MySQL 8.4.13 API/privilege/event-shape part of this contract was verified by
+`docs/profiling/p7-mysql-gtid-spike.md`. Before implementation, use those
+observed facts rather than assumptions:
 
-- `SELECT @@GLOBAL.gtid_executed`
-- `SHOW BINARY LOG STATUS` (the 8.4 naming; `SHOW MASTER STATUS` is legacy)
-- replication/binlog-dump privileges and GTID auto-position
-- `mysqlbinlog` behavior with GTID sets, row images, and retention loss
-- whether generated columns such as ADR 0007 `records.name_reversed` appear in
-  row events and how they must be ignored or recomputed
-- DDL/query events that affect `domains` or `records`
+- `SELECT @@GLOBAL.gtid_executed` works without a special privilege.
+- `SHOW BINARY LOG STATUS`, `SHOW BINARY LOGS`, `SHOW REPLICA STATUS`,
+  `CHANGE REPLICATION SOURCE TO`, and `START REPLICA` are the current names.
+- `SHOW MASTER STATUS`, `SHOW MASTER LOGS`, `SHOW SLAVE STATUS`,
+  `CHANGE MASTER TO`, and `START SLAVE` are **removed** in 8.4.13
+  (`ERROR 1064`), not legacy aliases.
+- The grant names remain `REPLICATION SLAVE` (binlog dump) and
+  `REPLICATION CLIENT` (log status); `REPLICATION REPLICA` is invalid syntax.
+- A row transaction is `Gtid` + `BEGIN` + `Table_map`/row events + `Xid`. DDL is
+  a `Query` event with `rbr_only=no` and its own GTID, without a separate `Xid`.
+- Retention loss surfaces as `ERROR 1220` (`SHOW BINLOG EVENTS`), a
+  `mysqlbinlog` "Could not find first log file name" error, or
+  `Last_IO_Errno: 13114` / fatal `1236` for GTID auto-position. The response is
+  rebuild, not resume.
 
-If the spike cannot establish these facts, CDC remains unimplemented and P7
-stays full-build only. Do not implement an unverified MySQL API by guessing.
+Anything not established by the spike remains unverified; do not implement it
+from guesses.
 
 ### 3. Snapshot anchoring
 
@@ -90,9 +100,18 @@ marked invalid and serving falls back.
   transaction.
 - Track `applied_gtid`. A gap, unknown event, missing/expired binlog file,
   checksum failure, parse failure, or reconnect beyond retention invalidates the
-  generation.
+  generation. Observed retention failures (`ERROR 1220`, `mysqlbinlog` missing
+  file, `Last_IO_Errno: 13114` / `1236`) require a rebuild, never a gap skip.
 - Any DDL affecting `domains`/`records`, or a schema-fingerprint mismatch,
-  invalidates the generation. There is no online schema migration.
+  invalidates the generation. DDL is a `Query` event with `rbr_only=no` and its
+  own GTID; do not wait for a row-transaction `Xid`. There is no online schema
+  migration.
+- Generated columns are present in row images. `records.name_reversed` appears
+  as an ordinary column in `INSERT`, `UPDATE` before/after, and `DELETE`
+  images. The consumer must derive the column list and generated status from the
+  schema fingerprint (`information_schema.columns`) and ignore or recompute
+  such columns; `binlog_row_metadata=FULL` names the column but does not mark it
+  generated.
 - Unsupported row shapes (unexpected columns, generated-column handling,
   non-InnoDB storage, `sql_log_bin=0` writes) fail closed. Writes that bypass
   the binlog are unsupported; configuration checks reduce the risk but are not a
@@ -131,7 +150,8 @@ marked invalid and serving falls back.
 - A control-plane monitor compares current `gtid_executed` with `applied_gtid`
   and reports lag in transactions and time. If lag exceeds the configured
   threshold, CDC errors, or the monitor cannot read the position, the fast path
-  is disabled and queries go to the handler.
+  is disabled and queries go to the handler. A retention gap requires rebuilding
+  the snapshot; it is never resumed from a partial GTID set.
 - `IndexPolicy::Authoritative` is allowed only when one of these is true:
   - all writers are quiesced/controlled; or
   - an external barrier proves no writes beyond `target_gtid` for the lifetime
@@ -167,8 +187,13 @@ marked invalid and serving falls back.
   gaps, schema mismatches, fallback reason, memory, and generation age.
 - No QNAME, owner name, RDATA, key material, or SQL credentials in metrics or
   logs.
-- Replication credentials are scoped to replication plus read access to the
-  PowerDNS schema; they are not superuser credentials.
+- Replication credentials are scoped to `REPLICATION SLAVE` (binlog dump),
+  `REPLICATION CLIENT` (`SHOW BINARY LOG STATUS`/`SHOW BINARY LOGS`), and read
+  access to the PowerDNS schema; they are not superuser credentials. If
+  `performance_schema.binary_log_status` is used, it needs `SELECT` on that
+  table. `SELECT @@GLOBAL.gtid_executed` needs no special privilege.
+- Production replication auth (TLS or a documented public-key path) is still an
+  open decision; the spike used a disposable, no-TLS setup.
 - Snapshot and CDC failures become fallback, not stale authoritative answers.
 
 ## Verification plan
@@ -184,6 +209,10 @@ marked invalid and serving falls back.
 - Freshness: lag threshold, monitor failure, and authoritative-policy gate.
 - Failure injection: CDC disconnect, malformed event, schema change, stale
   generation publication, and memory/backpressure limits.
+
+API/privilege/event-shape facts are already covered by
+`docs/profiling/p7-mysql-gtid-spike.md`; the remaining integration tests above
+are not.
 
 ## Consequences
 

@@ -155,10 +155,10 @@ current server path; the serving enforcement is in `auth-storage` and
 ADR 0010 accepts the future design: keys stay in the Rust control plane, never
 cross the handler protocol, and online signing uses a per-generation
 `SigningContext` built from the P7 full-build snapshot plus a bounded signature
-cache. The first implementation slice (`auth-dnssec::keys`) loads and validates
-Ed25519/ECDSA P-256 key bundles, enforces `0600` private files, and builds the
-DNSKEY RRset. The signing context and signer are not implemented, so
-`OnlineSigning` still returns `SERVFAIL`.
+cache. The library now contains the key-bundle loader, `SigningContext` with
+NSEC/NSEC3 proof material, a per-RRset signer, a bounded signature cache, and a
+rollover policy. None of it is wired into the engine, transport, or server
+path, so `OnlineSigning` still returns `SERVFAIL`.
 
 ### 4.6 `handler-protocol`
 
@@ -210,8 +210,10 @@ the handler 0-RPC path are not implemented.
 
 ADR 0011 defines the future control-plane contract (GTID-anchored consistent
 snapshot, ordered idempotent ROW/FULL replay, schema-fingerprint invalidation,
-and opt-in bounded staleness) and explicitly defers handler 0-RPC. The current
-P7 path remains an explicit full-build snapshot with no freshness guarantee.
+and opt-in bounded staleness) and explicitly defers handler 0-RPC. The MySQL
+8.4.13 API/privilege/event/retention behavior is verified in
+`docs/profiling/p7-mysql-gtid-spike.md`. The current P7 path remains an explicit
+full-build snapshot with no freshness guarantee.
 
 ### 4.9 C++ MySQL handler adapter
 

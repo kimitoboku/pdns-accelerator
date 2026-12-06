@@ -26,12 +26,12 @@ Not implemented or intentionally limited:
 
 - Presigned zones are served with selected RRSIG/NSEC/NSEC3 proofs.
 - Online signing, `cryptokeys` loading, signature cache, and rollover are **not
-  implemented**. `OnlineSigning` zones return `SERVFAIL` rather than being
-  served unsigned. ADR 0010 defines the key boundary: keys are loaded
+  wired into serving**. `OnlineSigning` zones return `SERVFAIL` rather than
+  being served unsigned. ADR 0010 defines the key boundary: keys are loaded
   out-of-band by the Rust control plane, no key material crosses the handler
   protocol, and signing uses a full-build `SigningContext`. The key-bundle
-  loader (`auth-dnssec::keys`) validates keys and builds the DNSKEY RRset;
-  the signing context, signer, and cache are pending.
+  loader, signing context, signer, cache, and rollover policy exist as library
+  modules with tests; engine/transport/server integration is pending.
 - Missing or insufficient proofs return `SERVFAIL`; this is deliberate.
 - NSEC3 Opt-Out and DS-absence fixtures are incomplete.
 - Independent validating-resolver conformance (BIND/Unbound/Knot) has not been
@@ -49,8 +49,8 @@ Not implemented or intentionally limited:
 - P7 Name Index is a memory-only full-build snapshot with explicit generation
   publication. There is no MySQL CDC/GTID handoff, automatic publication
   barrier, external-writer detection, or handler 0-RPC path. ADR 0011 defines
-  the GTID-anchored contract, requires a MySQL 8.4.13 spike before coding, and
-  explicitly defers 0-RPC; none of that is implemented.
+  the GTID-anchored contract, and the MySQL 8.4.13 API/privilege/event/retention
+  behavior has been verified by a spike; CDC and 0-RPC remain unimplemented.
 - Signed zones are `Unavailable` to the Name Index and fall back to the
   authoritative backend.
 - No general query cache exists.

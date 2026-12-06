@@ -53,15 +53,16 @@ by guessing.
   not implemented and remains `SERVFAIL`. ADR 0010 records the accepted key
   boundary: Rust-side signing, out-of-band key loading, no handler key
   transport, and a signing context built from the P7 full-build source. The
-  first slice (`auth-dnssec::keys`) loads and validates Ed25519/ECDSA P-256 key
-  bundles and builds the DNSKEY RRset; the signer/context are pending.
+  key loader, signing context, signer, signature cache, and rollover policy
+  exist as library modules; engine/transport/server integration is pending.
 - P7 Name Index core is implemented under ADR 0009: a full-build immutable
   snapshot, reversed-label exact/ENT/cut/DNAME/wildcard lookup, explicit
   generation publication, and `IndexedStorage` fallback policies. Signed zones
   return `Unavailable`; MySQL CDC/GTID handoff, automatic publication barriers,
   signed proof indexes, and a handler 0-RPC path are not implemented. ADR 0011
   defines the GTID-anchored CDC/publication contract and explicitly defers
-  0-RPC; a MySQL 8.4.13 API spike is required before coding.
+  0-RPC; the MySQL 8.4.13 API/privilege/event/retention behavior is verified in
+  `docs/profiling/p7-mysql-gtid-spike.md`.
 - A 5-repetition 1M-record evidence capture, quick benchmark matrix, fallback
   tests, fuzz harness/seed corpus, and PowerDNS SQL statement-count baseline
   exist. No PowerDNS call-graph/source-counter profile, 10M-record result,

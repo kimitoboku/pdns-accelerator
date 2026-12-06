@@ -49,8 +49,8 @@ Current implementation architecture: `docs/architecture.md`
 | P4 reverse-name index | Implemented (optional migration) | `records.name_reversed` + `domain_id_name_reversed`; removes descendant scan when applied; ADR 0007 |
 | PowerDNS SQL baseline | Harness implemented | `tools/mysql_baseline.sh` and `make profile-pdns`; SQL statement counts, not a call graph; see `docs/profiling/p4-powerdns-baseline.md` |
 | PowerDNS call-graph baseline | Not complete | compose provides PowerDNS 5.0.10; no call-graph/source-counter profile |
-| DNSSEC | Presigned implemented; key loader added | RRSIG/NSEC/NSEC3 selected for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; online signing remains `SERVFAIL` but the ADR 0010 key-bundle loader validates keys and builds the DNSKEY RRset; ADR 0008 and ADR 0010 |
-| Name Index / CDC | Core implemented; CDC deferred | full-build immutable snapshot, reversed-label lookup, generation publication, and `auth-server --name-index` for memory; signed/unknown zones fall back; no MySQL CDC or handler 0-RPC; ADR 0009 and ADR 0011 |
+| DNSSEC | Presigned implemented; signing core added | RRSIG/NSEC/NSEC3 selected for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; online signing remains `SERVFAIL` but the ADR 0010 key loader, signing context, signer, signature cache, and rollover policy exist; ADR 0008 and ADR 0010 |
+| Name Index / CDC | Core implemented; CDC deferred | full-build immutable snapshot, reversed-label lookup, generation publication, and `auth-server --name-index` for memory; signed/unknown zones fall back; MySQL 8.4.13 GTID/binlog APIs and event shapes verified, but CDC and handler 0-RPC are not implemented; ADR 0009 and ADR 0011 |
 | Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
 | Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
 | Benchmarks / 72h soak | Harness + 5-rep 1M smoke | 1M 5-rep and quick-matrix evidence exist; 10M, production baseline, and 72h soak are deferred |
@@ -104,18 +104,21 @@ Current implementation architecture: `docs/architecture.md`
 - No PowerDNS Core, GSQLBackend, REST API, or control-plane integration.
 - No AXFR/IXFR, NOTIFY, UPDATE, recursion, admin API, or TSIG.
 - Presigned DNSSEC is supported; online signing with keys from `cryptokeys`,
-  signature caching, and rollover are not. `OnlineSigning` zones are refused
-  rather than silently downgraded to unsigned. ADR 0010 accepts the key boundary:
-  signing stays in Rust, keys are loaded out-of-band, and no key material crosses
-  the handler protocol. The key-bundle loader exists and validates keys/DNSKEY;
-  the signing context and signer are pending.
+  signature caching, and rollover are not served. `OnlineSigning` zones are
+  refused rather than silently downgraded to unsigned. ADR 0010 accepts the key
+  boundary: signing stays in Rust, keys are loaded out-of-band, and no key
+  material crosses the handler protocol. The key-bundle loader, signing context,
+  signer, signature cache, and rollover policy exist as library modules; server
+  integration is still pending.
 - SQL and handler presigned proof paths materialize the zone's DNSSEC rows for
   signed zones; there is no dedicated proof index yet (P7).
 - P7 provides a full-build immutable snapshot and explicit publication API.
   There is no MySQL CDC/GTID handoff, automatic publication barrier, external
   writer detection, or handler 0-RPC path. ADR 0011 defines the GTID-anchored
-  contract and explicitly defers 0-RPC. Signed zones return `Unavailable` and
-  fall back to the authoritative backend. No general query cache exists.
+  contract and explicitly defers 0-RPC. The MySQL 8.4.13 API, privilege, event,
+  and retention behavior has been verified by a spike; CDC itself is not
+  implemented. Signed zones return `Unavailable` and fall back to the
+  authoritative backend. No general query cache exists.
 - CNAME/DNAME chains are not chased inside the server. Alias RRsets are returned.
 - `ANY` currently returns all RRsets at the name. RFC 8482 minimal-answer policy
   is still an open decision.

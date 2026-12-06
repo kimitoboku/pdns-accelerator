@@ -109,7 +109,7 @@ These are marked deferred rather than claimed complete.
 | PowerDNS call-graph/source counters | macOS Docker lacks the perf/eBPF/source-instrumentation setup; SQL baseline is not a call graph | `docs/profiling/p4-powerdns-baseline.md` |
 | Expanded GitHub Actions execution | Base workflow ran on `main` (2026-12-05); SQL/C++/MSRV/license/secret jobs need a remote run | `.github/workflows/ci.yml` |
 | P5 DNSSEC conformance/online signing | Presigned NSEC/NSEC3 serving exists; online signing, key loading, signature cache/rollover, validating-resolver conformance, and NSEC3 Opt-Out fixtures are open. ADR 0010 records the key boundary and signing model | `crates/auth-dnssec`, ADR 0008, ADR 0010, C++/SQL DNSSEC differentials |
-| P7 MySQL CDC / handler 0-RPC | Full-build immutable snapshot + explicit generation publication exist; CDC/GTID handoff, automatic barriers, signed proof index, and handler fast path are open. ADR 0011 defines the contract and defers 0-RPC | `crates/name-index`, ADR 0009, ADR 0011, `auth-server --name-index` |
+| P7 MySQL CDC / handler 0-RPC | Full-build immutable snapshot + explicit generation publication exist; API/privilege/event/retention shapes are verified in the 8.4.13 spike; CDC handoff, automatic barriers, signed proof index, and handler fast path are open. ADR 0011 defines the contract and defers 0-RPC | `crates/name-index`, ADR 0009, ADR 0011, `docs/profiling/p7-mysql-gtid-spike.md`, `auth-server --name-index` |
 
 ## Commands
 

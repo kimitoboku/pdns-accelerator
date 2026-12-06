@@ -28,6 +28,9 @@ Implemented and locally verified:
 - P7 Name Index core: immutable full-build snapshot, reversed-label lookup,
   explicit generation publication, `IndexedStorage` fallback policies, and
   `auth-server --name-index` for the memory backend.
+- P7 MySQL 8.4.13 GTID/binlog spike: API names, privileges, ROW/FULL event
+  shapes, generated-column behavior, DDL events, and retention failure modes
+  verified in `docs/profiling/p7-mysql-gtid-spike.md`.
 - 5-repetition 1M-record evidence, quick matrix, SQL statement baseline,
   C++ golden/ASan, handler fault suite, fuzz harness/seed corpus, local
   CI-equivalent check.
@@ -118,6 +121,8 @@ require the legal/license gate to pass before any binary or source release.
       grouping, gap detection, schema-change handling, and generation binding.
       Recorded in ADR 0011; a MySQL 8.4.13 API/privilege spike is required
       before implementation.
+- [x] Verify the MySQL 8.4.13 GTID/binlog APIs, privileges, event shapes, and
+      retention behavior; see `docs/profiling/p7-mysql-gtid-spike.md`.
 - [ ] Implement gap-free handoff from full build to CDC.
 - [ ] Implement atomic publication; require writer quiescence or an external
       barrier when immediate consistency is required (ADR 0011).
@@ -274,7 +279,7 @@ Do not announce an OSS release until all are true:
 3. Continue ADR 0010 after the key-bundle loader: build the per-generation
    `SigningContext`, per-query signer, and bounded signature cache; keep
    `OnlineSigning` disabled until the full slice is ready.
-4. Run the MySQL 8.4.13 binlog/GTID verification spike required by ADR 0011
-   before writing any CDC code.
+4. Implement the full-build/CDC handoff per ADR 0011 using the verified
+   8.4.13 spike; keep the fast path opt-in and 0-RPC deferred.
 5. Schedule the Linux 10M/call-graph/sanitizer/soak runs once the above design
    decisions are stable.

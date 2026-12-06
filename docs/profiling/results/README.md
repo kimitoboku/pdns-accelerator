@@ -9,6 +9,10 @@ quick matrix, MySQL baseline). It contains 40 runs / 40,000 completed requests,
 0 network errors, and 0 SERVFAIL. Treat the contents as immutable; archive or copy a run rather
 than editing it in place.
 
+The `20261206T042730Z/gtid-spike/` directory is a separate MySQL 8.4.13
+GTID/binlog verification spike, not a performance capture. See
+`docs/profiling/p7-mysql-gtid-spike.md`.
+
 ## What this is (and is not)
 
 The data is **fixture-local smoke and large-zone evidence** gathered against the

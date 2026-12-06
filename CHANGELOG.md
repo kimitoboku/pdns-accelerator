@@ -34,8 +34,14 @@ pre-release and does not yet have production support.
   snapshot/CDC contract with handler 0-RPC explicitly deferred.
 - Online-signing key-bundle loader (`auth-dnssec::keys`): validates Ed25519 and
   ECDSA P-256 keys, `active`/`published`, flags, owner/zone binding, key tags,
-  `0600` private files, and builds the DNSKEY RRset. Serving remains
-  `SERVFAIL`; the signing context and signer are pending.
+  `0600` private files, and builds the DNSKEY RRset.
+- Online-signing core modules: `SigningContext` with NSEC/NSEC3 proof material,
+  a per-RRset RRSIG signer, a canonical-RRset-digest signature cache with
+  entry/byte bounds, and a pure KSK/ZSK/CSK rollover policy. Serving remains
+  `SERVFAIL`; engine/transport/server integration is pending.
+- MySQL 8.4.13 GTID/binlog spike with a reproducer, raw evidence, and verified
+  API/privilege/event/retention behavior under
+  `docs/profiling/p7-mysql-gtid-spike.md`.
 
 ### Changed
 
