@@ -1,0 +1,1059 @@
+
+===== Environment =====
+UTC: 2026-12-06T04:27:30Z
+Linux sparkunn 6.17.0-1014-nvidia #14-Ubuntu SMP PREEMPT_DYNAMIC Tue Mar 17 19:01:40 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+docker server 29.6.2
+image: mysql:8.4.13
+image id: sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+repo digests: ["mysql@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5"]
+repo root: /home/kimitoboku/.local/share/opencode/worktree/597392/wt-gtid-spike
+
+===== Start disposable source, replica, and mysqlbinlog helper =====
+--- docker run -d --name pdns-gtid-spike-src --network pdns-gtid-spike-net -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD=<redacted> -e MYSQL_DATABASE=pdns_spike mysql:8.4.13 <gtid/binlog flags>
+--- docker run -d --name pdns-gtid-spike-rpl --network pdns-gtid-spike-net -e MYSQL_ROOT_PASSWORD=<redacted> -e MYSQL_DATABASE=pdns_spike mysql:8.4.13 <gtid/binlog replica flags>
+--- docker run -d --name pdns-gtid-spike-tools --network pdns-gtid-spike-net mysql:8.4.13 (idle helper for mysqlbinlog)
+--- waiting for source to accept authenticated connections
+--- install mysqlbinlog 8.4.13 client into the helper (official server image omits it)
+/usr/bin/mysqlbinlog
+mysqlbinlog  Ver 8.4.13 for Linux on aarch64 (MySQL Community Server - GPL)
+--- waiting for replica to accept authenticated connections
+
+===== Server version and binlog/GTID configuration =====
+--- source> SELECT VERSION() AS version, @@version_comment AS comment, @@server_id AS server_id;
++---------+------------------------------+-----------+
+| version | comment                      | server_id |
++---------+------------------------------+-----------+
+| 8.4.13  | MySQL Community Server - GPL |      4130 |
++---------+------------------------------+-----------+
+OK: server version contains 8.4.13
+OK: log_bin = 1
+OK: binlog_format = ROW
+OK: binlog_row_image = FULL
+OK: gtid_mode = ON
+OK: enforce_gtid_consistency = ON
+OK: binlog_expire_logs_seconds = 86400
+OK: binlog_row_metadata default = MINIMAL
+--- source> SELECT @@log_bin, @@binlog_format, @@binlog_row_image, @@gtid_mode, @@enforce_gtid_consistency, @@binlog_expire_logs_seconds, @@binlog_row_metadata, @@server_id;
++-----------+-----------------+--------------------+-------------+----------------------------+------------------------------+-----------------------+-------------+
+| @@log_bin | @@binlog_format | @@binlog_row_image | @@gtid_mode | @@enforce_gtid_consistency | @@binlog_expire_logs_seconds | @@binlog_row_metadata | @@server_id |
++-----------+-----------------+--------------------+-------------+----------------------------+------------------------------+-----------------------+-------------+
+|         1 | ROW             | FULL               | ON          | ON                         |                        86400 | MINIMAL               |        4130 |
++-----------+-----------------+--------------------+-------------+----------------------------+------------------------------+-----------------------+-------------+
+--- source> SELECT @@GLOBAL.gtid_executed AS gtid_executed, @@GLOBAL.gtid_purged AS gtid_purged;
++------------------------------------------+-------------+
+| gtid_executed                            | gtid_purged |
++------------------------------------------+-------------+
+| 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-6 |             |
++------------------------------------------+-------------+
+--- source startup log: binlog_format deprecation warning
+2026-12-06T04:27:31.481741Z 0 [Warning] [MY-011070] [Server] 'binlog_format' is deprecated and will be removed in a future release.
+2026-12-06T04:27:33.836161Z 0 [Warning] [MY-011070] [Server] 'binlog_format' is deprecated and will be removed in a future release.
+2026-12-06T04:27:35.991965Z 0 [Warning] [MY-011070] [Server] 'binlog_format' is deprecated and will be removed in a future release.
+OK: startup binlog_format warning contains deprecated
+--- SET GLOBAL binlog_format to prove 8.4.13 still accepts it (and restore ROW)
+--- source> SET GLOBAL binlog_format='STATEMENT'; SHOW WARNINGS; SELECT @@GLOBAL.binlog_format;
++---------+------+--------------------------------------------------------------------------+
+| Level   | Code | Message                                                                  |
++---------+------+--------------------------------------------------------------------------+
+| Warning | 1287 | '@@binlog_format' is deprecated and will be removed in a future release. |
++---------+------+--------------------------------------------------------------------------+
++------------------------+
+| @@GLOBAL.binlog_format |
++------------------------+
+| STATEMENT              |
++------------------------+
+OK: temporary binlog_format = STATEMENT
+--- source> SET GLOBAL binlog_format='ROW'; SELECT @@GLOBAL.binlog_format;
++------------------------+
+| @@GLOBAL.binlog_format |
++------------------------+
+| ROW                    |
++------------------------+
+OK: restored binlog_format = ROW
+
+===== 8.4 command naming: current vs removed legacy names =====
+--- source> SHOW BINARY LOG STATUS;
++---------------+----------+--------------+------------------+------------------------------------------+
+| File          | Position | Binlog_Do_DB | Binlog_Ignore_DB | Executed_Gtid_Set                        |
++---------------+----------+--------------+------------------+------------------------------------------+
+| binlog.000003 |      198 |              |                  | 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-6 |
++---------------+----------+--------------+------------------+------------------------------------------+
+OK: SHOW BINARY LOG STATUS columns contains Executed_Gtid_Set
+--- source> SHOW BINARY LOGS;
++---------------+-----------+-----------+
+| Log_name      | File_size | Encrypted |
++---------------+-----------+-----------+
+| binlog.000001 |       181 | No        |
+| binlog.000002 |   2981516 | No        |
+| binlog.000003 |       198 | No        |
++---------------+-----------+-----------+
+OK: SHOW BINARY LOGS contains binlog.
+--- source> SHOW REPLICA STATUS;
+
+--- SHOW MASTER STATUS (expected to fail)
+ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MASTER STATUS' at line 1
+OK: SHOW MASTER STATUS failed as expected (status 1)
+--- SHOW MASTER LOGS (expected to fail)
+ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MASTER LOGS' at line 1
+OK: SHOW MASTER LOGS failed as expected (status 1)
+--- SHOW SLAVE STATUS (expected to fail)
+ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SLAVE STATUS' at line 1
+OK: SHOW SLAVE STATUS failed as expected (status 1)
+--- CHANGE MASTER TO (expected to fail)
+ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MASTER TO MASTER_HOST='invalid.example'' at line 1
+OK: CHANGE MASTER TO failed as expected (status 1)
+--- START SLAVE (expected to fail)
+ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SLAVE' at line 1
+OK: START SLAVE failed as expected (status 1)
+--- START REPLICA with no source (expected to fail)
+ERROR 1200 (HY000) at line 1: The server is not configured as replica; fix in config file or with CHANGE REPLICATION SOURCE TO
+OK: START REPLICA with no source failed as expected (status 1)
+
+===== Apply PowerDNS gmysql fixture schema and ADR 0007 generated column =====
+--- source: deploy/mysql/init/01-schema.sql
+--- source: deploy/mysql/init/02-seed.sql
+--- source: deploy/mysql/init/03-p4-name-reversed.sql
+--- source> SHOW TABLES;
++----------------------+
+| Tables_in_pdns_spike |
++----------------------+
+| comments             |
+| cryptokeys           |
+| domainmetadata       |
+| domains              |
+| records              |
+| supermasters         |
+| tsigkeys             |
++----------------------+
+--- source> SHOW CREATE TABLE pdns_spike.records\G
+*************************** 1. row ***************************
+       Table: records
+Create Table: CREATE TABLE `records` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `domain_id` int DEFAULT NULL,
+  `name` varchar(255) DEFAULT NULL,
+  `type` varchar(10) DEFAULT NULL,
+  `content` varchar(64000) DEFAULT NULL,
+  `ttl` int DEFAULT NULL,
+  `prio` int DEFAULT NULL,
+  `disabled` tinyint(1) DEFAULT '0',
+  `ordername` varchar(255) CHARACTER SET latin1 COLLATE latin1_bin DEFAULT NULL,
+  `auth` tinyint(1) DEFAULT '1',
+  `name_reversed` varchar(255) GENERATED ALWAYS AS (reverse(`name`)) STORED,
+  PRIMARY KEY (`id`),
+  KEY `nametype_index` (`name`,`type`),
+  KEY `domain_id` (`domain_id`),
+  KEY `ordername` (`ordername`),
+  KEY `domain_id_name_reversed` (`domain_id`,`name_reversed`)
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=latin1
+--- source> SHOW COLUMNS FROM pdns_spike.records LIKE 'name_reversed';
++---------------+--------------+------+-----+---------+------------------+
+| Field         | Type         | Null | Key | Default | Extra            |
++---------------+--------------+------+-----+---------+------------------+
+| name_reversed | varchar(255) | YES  |     | NULL    | STORED GENERATED |
++---------------+--------------+------+-----+---------+------------------+
+OK: records.name_reversed generated column contains STORED GENERATED
+--- source> SELECT COLUMN_NAME, EXTRA, GENERATION_EXPRESSION FROM information_schema.columns WHERE table_schema='pdns_spike' AND table_name='records' AND column_name='name_reversed';
++---------------+------------------+-----------------------+
+| COLUMN_NAME   | EXTRA            | GENERATION_EXPRESSION |
++---------------+------------------+-----------------------+
+| name_reversed | STORED GENERATED | reverse(`name`)       |
++---------------+------------------+-----------------------+
+OK: information_schema generated column metadata contains STORED GENERATED
+
+===== CDC users and the privilege split =====
+--- create disposable users (passwords redacted)
+--- source> SHOW GRANTS FOR 'cdc'@'%';
++-----------------------------------------------------------------+
+| Grants for cdc@%                                                |
++-----------------------------------------------------------------+
+| GRANT REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO `cdc`@`%` |
+| GRANT SELECT ON `pdns_spike`.* TO `cdc`@`%`                     |
++-----------------------------------------------------------------+
+--- source> SHOW GRANTS FOR 'app'@'%';
++---------------------------------------------+
+| Grants for app@%                            |
++---------------------------------------------+
+| GRANT USAGE ON *.* TO `app`@`%`             |
+| GRANT SELECT ON `pdns_spike`.* TO `app`@`%` |
++---------------------------------------------+
+--- source> SHOW GRANTS FOR 'clientonly'@'%';
++-----------------------------------------------------+
+| Grants for clientonly@%                             |
++-----------------------------------------------------+
+| GRANT REPLICATION CLIENT ON *.* TO `clientonly`@`%` |
++-----------------------------------------------------+
+OK: clientonly grant contains REPLICATION CLIENT
+--- SHOW PRIVILEGES replication entries
+Replication client	Server Admin	To ask where the slave or master servers are
+Replication slave	Server Admin	To read binary log events from the master
+Super	Server Admin	To use KILL thread, SET GLOBAL, CHANGE REPLICATION SOURCE, etc.
+GROUP_REPLICATION_STREAM	Server Admin	
+REPLICATION_SLAVE_ADMIN	Server Admin	
+GROUP_REPLICATION_ADMIN	Server Admin	
+REPLICATION_APPLIER	Server Admin	
+OK: SHOW PRIVILEGES replication slave contains Replication slave
+OK: SHOW PRIVILEGES replication client contains Replication client
+--- GRANT REPLICATION REPLICA (not valid syntax in 8.4.13) (expected to fail)
+ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'REPLICA ON *.* TO 'clientonly'@'%'' at line 1
+OK: GRANT REPLICATION REPLICA (not valid syntax in 8.4.13) failed as expected (status 1)
+current binlog file: binlog.000003
+--- app (SELECT only) can read gtid_executed
+5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-33
+--- app (SELECT only) SHOW BINARY LOG STATUS (expected to fail)
+ERROR 1227 (42000) at line 1: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation
+OK: app (SELECT only) SHOW BINARY LOG STATUS failed as expected (status 1)
+--- app (SELECT only) SHOW BINARY LOGS (expected to fail)
+ERROR 1227 (42000) at line 1: Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation
+OK: app (SELECT only) SHOW BINARY LOGS failed as expected (status 1)
+--- app (SELECT only) mysqlbinlog remote dump (expected to fail)
+ERROR: Got error reading packet from server: Access denied; you need (at least one of) the REPLICATION SLAVE privilege(s) for this operation
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
+OK: app (SELECT only) mysqlbinlog remote dump failed as expected (status 1)
+--- app (SELECT only) performance_schema.binary_log_status (expected to fail)
+ERROR 1142 (42000) at line 1: SELECT command denied to user 'app'@'localhost' for table 'binary_log_status'
+OK: app (SELECT only) performance_schema.binary_log_status failed as expected (status 1)
+--- clientonly (REPLICATION CLIENT only) can list logs
+binlog.000003	9970			5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-33
+--- clientonly (REPLICATION CLIENT only) mysqlbinlog remote dump (expected to fail)
+ERROR: Got error reading packet from server: Access denied; you need (at least one of) the REPLICATION SLAVE privilege(s) for this operation
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
+OK: clientonly (REPLICATION CLIENT only) mysqlbinlog remote dump failed as expected (status 1)
+--- cdc (SELECT + REPLICATION SLAVE + REPLICATION CLIENT) can list and dump
+binlog.000003	9970			5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-33
+OK: CDC mysqlbinlog remote dump contains Start: binlog
+
+===== ROW/FULL events for domains and records =====
+--- source> FLUSH BINARY LOGS;
+
+row-event binlog: binlog.000004
+--- source> 
+START TRANSACTION;
+INSERT INTO pdns_spike.domains (id, name, type) VALUES (99, 'spike.example', 'NATIVE');
+INSERT INTO pdns_spike.records (domain_id, name, type, content, ttl, prio, disabled, auth)
+  VALUES (99, 'gen.example', 'A', '192.0.2.200', 300, 0, 0, 1);
+UPDATE pdns_spike.records SET name='gen2.example', content='192.0.2.201'
+  WHERE domain_id=99 AND name='gen.example';
+DELETE FROM pdns_spike.records WHERE domain_id=99 AND name='gen2.example';
+COMMIT;
+UPDATE pdns_spike.domains SET notified_serial=1234 WHERE id=99;
+DELETE FROM pdns_spike.domains WHERE id=99;
+
+
+--- source> FLUSH BINARY LOGS;
+
+--- source> SHOW BINLOG EVENTS IN 'binlog.000004';
++---------------+------+----------------+-----------+-------------+--------------------------------------------------------------------+
+| Log_name      | Pos  | Event_type     | Server_id | End_log_pos | Info                                                               |
++---------------+------+----------------+-----------+-------------+--------------------------------------------------------------------+
+| binlog.000004 |    4 | Format_desc    |      4130 |         127 | Server ver: 8.4.13, Binlog ver: 4                                  |
+| binlog.000004 |  127 | Previous_gtids |      4130 |         198 | 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-33                          |
+| binlog.000004 |  198 | Gtid           |      4130 |         277 | SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:34' |
+| binlog.000004 |  277 | Query          |      4130 |         358 | BEGIN                                                              |
+| binlog.000004 |  358 | Table_map      |      4130 |         443 | table_id: 88 (pdns_spike.domains)                                  |
+| binlog.000004 |  443 | Write_rows     |      4130 |         506 | table_id: 88 flags: STMT_END_F                                     |
+| binlog.000004 |  506 | Table_map      |      4130 |         591 | table_id: 102 (pdns_spike.records)                                 |
+| binlog.000004 |  591 | Write_rows     |      4130 |         690 | table_id: 102 flags: STMT_END_F                                    |
+| binlog.000004 |  690 | Table_map      |      4130 |         775 | table_id: 102 (pdns_spike.records)                                 |
+| binlog.000004 |  775 | Update_rows    |      4130 |         941 | table_id: 102 flags: STMT_END_F                                    |
+| binlog.000004 |  941 | Table_map      |      4130 |        1026 | table_id: 102 (pdns_spike.records)                                 |
+| binlog.000004 | 1026 | Delete_rows    |      4130 |        1127 | table_id: 102 flags: STMT_END_F                                    |
+| binlog.000004 | 1127 | Xid            |      4130 |        1158 | COMMIT /* xid=232 */                                               |
+| binlog.000004 | 1158 | Gtid           |      4130 |        1237 | SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:35' |
+| binlog.000004 | 1237 | Query          |      4130 |        1327 | BEGIN                                                              |
+| binlog.000004 | 1327 | Table_map      |      4130 |        1412 | table_id: 88 (pdns_spike.domains)                                  |
+| binlog.000004 | 1412 | Update_rows    |      4130 |        1508 | table_id: 88 flags: STMT_END_F                                     |
+| binlog.000004 | 1508 | Xid            |      4130 |        1539 | COMMIT /* xid=237 */                                               |
+| binlog.000004 | 1539 | Gtid           |      4130 |        1618 | SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:36' |
+| binlog.000004 | 1618 | Query          |      4130 |        1699 | BEGIN                                                              |
+| binlog.000004 | 1699 | Table_map      |      4130 |        1784 | table_id: 88 (pdns_spike.domains)                                  |
+| binlog.000004 | 1784 | Delete_rows    |      4130 |        1851 | table_id: 88 flags: STMT_END_F                                     |
+| binlog.000004 | 1851 | Xid            |      4130 |        1882 | COMMIT /* xid=238 */                                               |
+| binlog.000004 | 1882 | Rotate         |      4130 |        1926 | binlog.000005;pos=4                                                |
++---------------+------+----------------+-----------+-------------+--------------------------------------------------------------------+
+OK: row event Write_rows contains Write_rows
+OK: row event Update_rows contains Update_rows
+OK: row event Delete_rows contains Delete_rows
+OK: row event transaction commit contains Xid
+--- mysqlbinlog --read-from-remote-server --host=pdns-gtid-spike-src --port=3306 --user=cdc --base64-output=DECODE-ROWS -vv --print-table-metadata binlog.000004
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+# at 4
+#261206  4:28:06 server id 4130  end_log_pos 127 CRC32 0xda60dc62 	Start: binlog v 4, server v 8.4.13 created 261206  4:28:06
+# at 127
+#261206  4:28:06 server id 4130  end_log_pos 198 CRC32 0xf17615c3 	Previous-GTIDs
+# 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-33
+# at 198
+#261206  4:28:06 server id 4130  end_log_pos 277 CRC32 0xeab2d4dd 	GTID	last_committed=0	sequence_number=1	rbr_only=yes	original_committed_timestamp=1796531286362963	immediate_commit_timestamp=1796531286362963	transaction_length=960
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286362963 (2026-12-06 04:28:06.362963 UTC)
+# immediate_commit_timestamp=1796531286362963 (2026-12-06 04:28:06.362963 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286362963*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:34'/*!*/;
+# at 277
+#261206  4:28:06 server id 4130  end_log_pos 358 CRC32 0xd51913d6 	Query	thread_id=57	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+SET @@session.pseudo_thread_id=57/*!*/;
+SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=0, @@session.unique_checks=1, @@session.autocommit=1/*!*/;
+SET @@session.sql_mode=1168113696/*!*/;
+SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
+/*!\C latin1 *//*!*/;
+SET @@session.character_set_client=8,@@session.collation_connection=8,@@session.collation_server=255/*!*/;
+SET @@session.lc_time_names=0/*!*/;
+SET @@session.collation_database=DEFAULT/*!*/;
+/*!80011 SET @@session.default_collation_for_utf8mb4=255*//*!*/;
+BEGIN
+/*!*/;
+# at 358
+#261206  4:28:06 server id 4130  end_log_pos 443 CRC32 0x19c0019e 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(INT NOT NULL,
+#         VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT UNSIGNED,
+#         VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 443
+#261206  4:28:06 server id 4130  end_log_pos 506 CRC32 0xce26eba2 	Write_rows: table id 88 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`domains`
+### SET
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 506
+#261206  4:28:06 server id 4130  end_log_pos 591 CRC32 0x1690aa16 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(BIGINT NOT NULL,
+#         INT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         INT,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 591
+#261206  4:28:06 server id 4130  end_log_pos 690 CRC32 0xc5175593 	Write_rows: table id 102 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`records`
+### SET
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.200' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 690
+#261206  4:28:06 server id 4130  end_log_pos 775 CRC32 0x278ffaca 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(BIGINT NOT NULL,
+#         INT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         INT,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 775
+#261206  4:28:06 server id 4130  end_log_pos 941 CRC32 0xc14741a8 	Update_rows: table id 102 flags: STMT_END_F
+### UPDATE `pdns_spike`.`records`
+### WHERE
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.200' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+### SET
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen2.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.201' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.2neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 941
+#261206  4:28:06 server id 4130  end_log_pos 1026 CRC32 0x1912b52b 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(BIGINT NOT NULL,
+#         INT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         INT,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 1026
+#261206  4:28:06 server id 4130  end_log_pos 1127 CRC32 0xbb014a6f 	Delete_rows: table id 102 flags: STMT_END_F
+### DELETE FROM `pdns_spike`.`records`
+### WHERE
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen2.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.201' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.2neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 1127
+#261206  4:28:06 server id 4130  end_log_pos 1158 CRC32 0x47a1bd36 	Xid = 232
+COMMIT/*!*/;
+# at 1158
+#261206  4:28:06 server id 4130  end_log_pos 1237 CRC32 0xa29bb23d 	GTID	last_committed=1	sequence_number=2	rbr_only=yes	original_committed_timestamp=1796531286364189	immediate_commit_timestamp=1796531286364189	transaction_length=381
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286364189 (2026-12-06 04:28:06.364189 UTC)
+# immediate_commit_timestamp=1796531286364189 (2026-12-06 04:28:06.364189 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286364189*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:35'/*!*/;
+# at 1237
+#261206  4:28:06 server id 4130  end_log_pos 1327 CRC32 0x12a2403b 	Query	thread_id=57	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+BEGIN
+/*!*/;
+# at 1327
+#261206  4:28:06 server id 4130  end_log_pos 1412 CRC32 0xca5f38ee 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(INT NOT NULL,
+#         VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT UNSIGNED,
+#         VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 1412
+#261206  4:28:06 server id 4130  end_log_pos 1508 CRC32 0x4af38659 	Update_rows: table id 88 flags: STMT_END_F
+### UPDATE `pdns_spike`.`domains`
+### WHERE
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+### SET
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=1234 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 1508
+#261206  4:28:06 server id 4130  end_log_pos 1539 CRC32 0x68cd8796 	Xid = 237
+COMMIT/*!*/;
+# at 1539
+#261206  4:28:06 server id 4130  end_log_pos 1618 CRC32 0xc1c85dcc 	GTID	last_committed=2	sequence_number=3	rbr_only=yes	original_committed_timestamp=1796531286365107	immediate_commit_timestamp=1796531286365107	transaction_length=343
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286365107 (2026-12-06 04:28:06.365107 UTC)
+# immediate_commit_timestamp=1796531286365107 (2026-12-06 04:28:06.365107 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286365107*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:36'/*!*/;
+# at 1618
+#261206  4:28:06 server id 4130  end_log_pos 1699 CRC32 0x5f77ff58 	Query	thread_id=57	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+BEGIN
+/*!*/;
+# at 1699
+#261206  4:28:06 server id 4130  end_log_pos 1784 CRC32 0x81f161e4 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(INT NOT NULL,
+#         VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT UNSIGNED,
+#         VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 1784
+#261206  4:28:06 server id 4130  end_log_pos 1851 CRC32 0x2914e0f1 	Delete_rows: table id 88 flags: STMT_END_F
+### DELETE FROM `pdns_spike`.`domains`
+### WHERE
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=1234 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 1851
+#261206  4:28:06 server id 4130  end_log_pos 1882 CRC32 0xb2896d2d 	Xid = 238
+COMMIT/*!*/;
+# at 1882
+#261206  4:28:06 server id 4130  end_log_pos 1926 CRC32 0x958447cd 	Rotate to binlog.000005  pos: 4
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
+OK: decoded domains INSERT contains ### INSERT INTO `pdns_spike`.`domains`
+OK: decoded records INSERT contains ### INSERT INTO `pdns_spike`.`records`
+OK: decoded records UPDATE contains ### UPDATE `pdns_spike`.`records`
+OK: decoded records DELETE contains ### DELETE FROM `pdns_spike`.`records`
+OK: generated column in INSERT row image contains @11='elpmaxe.neg'
+OK: generated column in UPDATE row image contains @11='elpmaxe.2neg'
+
+===== Generated column: MINIMAL vs FULL row metadata =====
+--- source> SELECT COLUMN_NAME, EXTRA, GENERATION_EXPRESSION FROM information_schema.columns WHERE table_schema='pdns_spike' AND table_name='records';
++---------------+------------------+-----------------------+
+| COLUMN_NAME   | EXTRA            | GENERATION_EXPRESSION |
++---------------+------------------+-----------------------+
+| id            | auto_increment   |                       |
+| domain_id     |                  |                       |
+| name          |                  |                       |
+| type          |                  |                       |
+| content       |                  |                       |
+| ttl           |                  |                       |
+| prio          |                  |                       |
+| disabled      |                  |                       |
+| ordername     |                  |                       |
+| auth          |                  |                       |
+| name_reversed | STORED GENERATED | reverse(`name`)       |
++---------------+------------------+-----------------------+
+--- source> SET GLOBAL binlog_row_metadata='FULL'; SELECT @@GLOBAL.binlog_row_metadata;
++------------------------------+
+| @@GLOBAL.binlog_row_metadata |
++------------------------------+
+| FULL                         |
++------------------------------+
+--- source> FLUSH BINARY LOGS;
+
+full-metadata binlog: binlog.000006
+--- source> INSERT INTO pdns_spike.domains (id, name, type) VALUES (100, 'meta.example', 'NATIVE');
+
+--- source> INSERT INTO pdns_spike.records (domain_id, name, type, content, ttl, prio, disabled, auth) VALUES (100, 'meta.example', 'A', '192.0.2.202', 300, 0, 0, 1);
+
+--- source> FLUSH BINARY LOGS;
+
+--- source> SHOW BINLOG EVENTS IN 'binlog.000006';
++---------------+------+----------------+-----------+-------------+--------------------------------------------------------------------+
+| Log_name      | Pos  | Event_type     | Server_id | End_log_pos | Info                                                               |
++---------------+------+----------------+-----------+-------------+--------------------------------------------------------------------+
+| binlog.000006 |    4 | Format_desc    |      4130 |         127 | Server ver: 8.4.13, Binlog ver: 4                                  |
+| binlog.000006 |  127 | Previous_gtids |      4130 |         198 | 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-36                          |
+| binlog.000006 |  198 | Gtid           |      4130 |         277 | SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:37' |
+| binlog.000006 |  277 | Query          |      4130 |         358 | BEGIN                                                              |
+| binlog.000006 |  358 | Table_map      |      4130 |         523 | table_id: 88 (pdns_spike.domains)                                  |
+| binlog.000006 |  523 | Write_rows     |      4130 |         585 | table_id: 88 flags: STMT_END_F                                     |
+| binlog.000006 |  585 | Xid            |      4130 |         616 | COMMIT /* xid=270 */                                               |
+| binlog.000006 |  616 | Gtid           |      4130 |         695 | SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:38' |
+| binlog.000006 |  695 | Query          |      4130 |         776 | BEGIN                                                              |
+| binlog.000006 |  776 | Table_map      |      4130 |         948 | table_id: 102 (pdns_spike.records)                                 |
+| binlog.000006 |  948 | Write_rows     |      4130 |        1049 | table_id: 102 flags: STMT_END_F                                    |
+| binlog.000006 | 1049 | Xid            |      4130 |        1080 | COMMIT /* xid=274 */                                               |
+| binlog.000006 | 1080 | Rotate         |      4130 |        1124 | binlog.000007;pos=4                                                |
++---------------+------+----------------+-----------+-------------+--------------------------------------------------------------------+
+--- mysqlbinlog --read-from-remote-server --host=pdns-gtid-spike-src --port=3306 --user=cdc --base64-output=DECODE-ROWS -vv --print-table-metadata binlog.000006
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+# at 4
+#261206  4:28:06 server id 4130  end_log_pos 127 CRC32 0xda60dc62 	Start: binlog v 4, server v 8.4.13 created 261206  4:28:06
+# at 127
+#261206  4:28:06 server id 4130  end_log_pos 198 CRC32 0xfbb31cda 	Previous-GTIDs
+# 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-36
+# at 198
+#261206  4:28:06 server id 4130  end_log_pos 277 CRC32 0xdb3d450f 	GTID	last_committed=0	sequence_number=1	rbr_only=yes	original_committed_timestamp=1796531286804708	immediate_commit_timestamp=1796531286804708	transaction_length=418
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286804708 (2026-12-06 04:28:06.804708 UTC)
+# immediate_commit_timestamp=1796531286804708 (2026-12-06 04:28:06.804708 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286804708*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:37'/*!*/;
+# at 277
+#261206  4:28:06 server id 4130  end_log_pos 358 CRC32 0x7163e4ce 	Query	thread_id=65	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+SET @@session.pseudo_thread_id=65/*!*/;
+SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=0, @@session.unique_checks=1, @@session.autocommit=1/*!*/;
+SET @@session.sql_mode=1168113696/*!*/;
+SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
+/*!\C latin1 *//*!*/;
+SET @@session.character_set_client=8,@@session.collation_connection=8,@@session.collation_server=255/*!*/;
+SET @@session.lc_time_names=0/*!*/;
+SET @@session.collation_database=DEFAULT/*!*/;
+/*!80011 SET @@session.default_collation_for_utf8mb4=255*//*!*/;
+BEGIN
+/*!*/;
+# at 358
+#261206  4:28:06 server id 4130  end_log_pos 523 CRC32 0x098cc9c3 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(`id` INT NOT NULL,
+#         `name` VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `master` VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `last_check` INT,
+#         `type` VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `notified_serial` INT UNSIGNED,
+#         `account` VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         `options` VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `catalog` VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# Primary Key(id)
+# at 523
+#261206  4:28:06 server id 4130  end_log_pos 585 CRC32 0x25b79227 	Write_rows: table id 88 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`domains`
+### SET
+###   @1=100 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='meta.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 585
+#261206  4:28:06 server id 4130  end_log_pos 616 CRC32 0xc0b970f2 	Xid = 270
+COMMIT/*!*/;
+# at 616
+#261206  4:28:06 server id 4130  end_log_pos 695 CRC32 0x917ba802 	GTID	last_committed=1	sequence_number=2	rbr_only=yes	original_committed_timestamp=1796531286857135	immediate_commit_timestamp=1796531286857135	transaction_length=464
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286857135 (2026-12-06 04:28:06.857135 UTC)
+# immediate_commit_timestamp=1796531286857135 (2026-12-06 04:28:06.857135 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286857135*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:38'/*!*/;
+# at 695
+#261206  4:28:06 server id 4130  end_log_pos 776 CRC32 0xca1d8ddd 	Query	thread_id=66	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+BEGIN
+/*!*/;
+# at 776
+#261206  4:28:06 server id 4130  end_log_pos 948 CRC32 0x28793296 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(`id` BIGINT NOT NULL,
+#         `domain_id` INT,
+#         `name` VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `type` VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `content` VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `ttl` INT,
+#         `prio` INT,
+#         `disabled` TINYINT,
+#         `ordername` VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         `auth` TINYINT,
+#         `name_reversed` VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# Primary Key(id)
+# at 948
+#261206  4:28:06 server id 4130  end_log_pos 1049 CRC32 0xf664b7bd 	Write_rows: table id 102 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`records`
+### SET
+###   @1=13 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=100 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='meta.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.202' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.atem' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 1049
+#261206  4:28:06 server id 4130  end_log_pos 1080 CRC32 0x6c4340d6 	Xid = 274
+COMMIT/*!*/;
+# at 1080
+#261206  4:28:06 server id 4130  end_log_pos 1124 CRC32 0xd4b9504f 	Rotate to binlog.000007  pos: 4
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
+OK: FULL metadata lists generated column contains `name_reversed` VARCHAR(255)
+OK: FULL metadata row image includes generated value contains @11='elpmaxe.atem'
+--- source> SET GLOBAL binlog_row_metadata='MINIMAL'; SELECT @@GLOBAL.binlog_row_metadata;
++------------------------------+
+| @@GLOBAL.binlog_row_metadata |
++------------------------------+
+| MINIMAL                      |
++------------------------------+
+--- source> DELETE FROM pdns_spike.records WHERE domain_id=100; DELETE FROM pdns_spike.domains WHERE id=100;
+
+
+===== DDL on records is a Query event =====
+--- source> FLUSH BINARY LOGS;
+
+ddl binlog: binlog.000008
+--- source> ALTER TABLE pdns_spike.records ADD COLUMN spike_ddl_marker INT NULL;
+
+--- source> FLUSH BINARY LOGS;
+
+--- source> SHOW BINLOG EVENTS IN 'binlog.000008';
++---------------+-----+----------------+-----------+-------------+-----------------------------------------------------------------------------------------------------+
+| Log_name      | Pos | Event_type     | Server_id | End_log_pos | Info                                                                                                |
++---------------+-----+----------------+-----------+-------------+-----------------------------------------------------------------------------------------------------+
+| binlog.000008 |   4 | Format_desc    |      4130 |         127 | Server ver: 8.4.13, Binlog ver: 4                                                                   |
+| binlog.000008 | 127 | Previous_gtids |      4130 |         198 | 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-40                                                           |
+| binlog.000008 | 198 | Gtid           |      4130 |         275 | SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:41'                                  |
+| binlog.000008 | 275 | Query          |      4130 |         442 | use `pdns_spike`; ALTER TABLE pdns_spike.records ADD COLUMN spike_ddl_marker INT NULL /* xid=307 */ |
+| binlog.000008 | 442 | Rotate         |      4130 |         486 | binlog.000009;pos=4                                                                                 |
++---------------+-----+----------------+-----------+-------------+-----------------------------------------------------------------------------------------------------+
+OK: DDL Query event contains Query
+OK: DDL SQL text contains ALTER TABLE pdns_spike.records ADD COLUMN spike_ddl_marker
+--- mysqlbinlog --read-from-remote-server --host=pdns-gtid-spike-src --port=3306 --user=cdc --base64-output=DECODE-ROWS -vv  binlog.000008
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+# at 4
+#261206  4:28:07 server id 4130  end_log_pos 127 CRC32 0xb0e28a2c 	Start: binlog v 4, server v 8.4.13 created 261206  4:28:07
+# at 127
+#261206  4:28:07 server id 4130  end_log_pos 198 CRC32 0x215dedcd 	Previous-GTIDs
+# 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-40
+# at 198
+#261206  4:28:07 server id 4130  end_log_pos 275 CRC32 0xee87529c 	GTID	last_committed=0	sequence_number=1	rbr_only=no	original_committed_timestamp=1796531287271336	immediate_commit_timestamp=1796531287271336	transaction_length=244
+# original_commit_timestamp=1796531287271336 (2026-12-06 04:28:07.271336 UTC)
+# immediate_commit_timestamp=1796531287271336 (2026-12-06 04:28:07.271336 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531287271336*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:41'/*!*/;
+# at 275
+#261206  4:28:07 server id 4130  end_log_pos 442 CRC32 0xf32b4565 	Query	thread_id=74	exec_time=0	error_code=0	Xid = 307
+use `pdns_spike`/*!*/;
+SET TIMESTAMP=1796531287/*!*/;
+SET @@session.pseudo_thread_id=74/*!*/;
+SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=0, @@session.unique_checks=1, @@session.autocommit=1/*!*/;
+SET @@session.sql_mode=1168113696/*!*/;
+SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
+/*!\C latin1 *//*!*/;
+SET @@session.character_set_client=8,@@session.collation_connection=8,@@session.collation_server=255/*!*/;
+SET @@session.lc_time_names=0/*!*/;
+SET @@session.collation_database=DEFAULT/*!*/;
+/*!80011 SET @@session.default_collation_for_utf8mb4=255*//*!*/;
+/*!80013 SET @@session.sql_require_primary_key=0*//*!*/;
+ALTER TABLE pdns_spike.records ADD COLUMN spike_ddl_marker INT NULL
+/*!*/;
+# at 442
+#261206  4:28:07 server id 4130  end_log_pos 486 CRC32 0x12e2b9af 	Rotate to binlog.000009  pos: 4
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
+OK: DDL GTID event is not row-based contains rbr_only=no
+OK: decoded DDL SQL contains ALTER TABLE pdns_spike.records ADD COLUMN spike_ddl_marker
+--- source> ALTER TABLE pdns_spike.records DROP COLUMN spike_ddl_marker;
+
+--- source> SELECT @@GLOBAL.gtid_executed;
++-------------------------------------------+
+| @@GLOBAL.gtid_executed                    |
++-------------------------------------------+
+| 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-42 |
++-------------------------------------------+
+
+===== Retention: missing and purged binary log files =====
+--- source> FLUSH BINARY LOGS;
+
+retained file: binlog.000010
+--- source> SHOW BINARY LOGS;
++---------------+-----------+-----------+
+| Log_name      | File_size | Encrypted |
++---------------+-----------+-----------+
+| binlog.000001 |       181 | No        |
+| binlog.000002 |   2981516 | No        |
+| binlog.000003 |     10014 | No        |
+| binlog.000004 |      1926 | No        |
+| binlog.000005 |       242 | No        |
+| binlog.000006 |      1124 | No        |
+| binlog.000007 |       957 | No        |
+| binlog.000008 |       486 | No        |
+| binlog.000009 |       478 | No        |
+| binlog.000010 |       198 | No        |
++---------------+-----------+-----------+
+oldest file before purge: binlog.000001
+--- source> SELECT @@GLOBAL.gtid_executed, @@GLOBAL.gtid_purged;
++-------------------------------------------+----------------------+
+| @@GLOBAL.gtid_executed                    | @@GLOBAL.gtid_purged |
++-------------------------------------------+----------------------+
+| 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-42 |                      |
++-------------------------------------------+----------------------+
+--- source> PURGE BINARY LOGS TO 'binlog.000010';
+
+--- source> SHOW BINARY LOGS;
++---------------+-----------+-----------+
+| Log_name      | File_size | Encrypted |
++---------------+-----------+-----------+
+| binlog.000010 |       198 | No        |
++---------------+-----------+-----------+
+--- source> SELECT @@GLOBAL.gtid_executed, @@GLOBAL.gtid_purged;
++-------------------------------------------+-------------------------------------------+
+| @@GLOBAL.gtid_executed                    | @@GLOBAL.gtid_purged                      |
++-------------------------------------------+-------------------------------------------+
+| 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-42 | 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-42 |
++-------------------------------------------+-------------------------------------------+
+--- SHOW BINLOG EVENTS IN purged binlog.000001 (expected to fail)
+ERROR 1220 (HY000) at line 1: Error when executing command SHOW BINLOG EVENTS: Could not find target log
+OK: SHOW BINLOG EVENTS IN purged binlog.000001 failed as expected (status 1)
+--- mysqlbinlog purged binlog.000001 (expected to fail)
+ERROR: Got error reading packet from server: Could not find first log file name in binary log index file
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
+OK: mysqlbinlog purged binlog.000001 failed as expected (status 1)
+--- mysqlbinlog missing binlog.999999 (expected to fail)
+ERROR: Got error reading packet from server: Could not find first log file name in binary log index file
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
+OK: mysqlbinlog missing binlog.999999 failed as expected (status 1)
+
+===== GTID auto-position past retention loss =====
+--- replica> SELECT @@server_id, @@gtid_mode, @@log_bin, @@read_only;
++-------------+-------------+-----------+-------------+
+| @@server_id | @@gtid_mode | @@log_bin | @@read_only |
++-------------+-------------+-----------+-------------+
+|        4131 | ON          |         1 |           1 |
++-------------+-------------+-----------+-------------+
+--- replica> RESET REPLICA ALL;
+
+--- replica> SET GLOBAL read_only=OFF;
+
+--- replica: deploy/mysql/init/01-schema.sql
+--- replica: deploy/mysql/init/03-p4-name-reversed.sql
+--- replica> SET GLOBAL read_only=ON;
+
+--- replica> SHOW CREATE TABLE pdns_spike.records\G
+*************************** 1. row ***************************
+       Table: records
+Create Table: CREATE TABLE `records` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `domain_id` int DEFAULT NULL,
+  `name` varchar(255) DEFAULT NULL,
+  `type` varchar(10) DEFAULT NULL,
+  `content` varchar(64000) DEFAULT NULL,
+  `ttl` int DEFAULT NULL,
+  `prio` int DEFAULT NULL,
+  `disabled` tinyint(1) DEFAULT '0',
+  `ordername` varchar(255) CHARACTER SET latin1 COLLATE latin1_bin DEFAULT NULL,
+  `auth` tinyint(1) DEFAULT '1',
+  `name_reversed` varchar(255) GENERATED ALWAYS AS (reverse(`name`)) STORED,
+  PRIMARY KEY (`id`),
+  KEY `nametype_index` (`name`,`type`),
+  KEY `domain_id` (`domain_id`),
+  KEY `ordername` (`ordername`),
+  KEY `domain_id_name_reversed` (`domain_id`,`name_reversed`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1
+OK: replica generated column contains name_reversed
+source position for replica provisioning: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-42
+--- replica> RESET BINARY LOGS AND GTIDS;
+
+--- replica> SET GLOBAL gtid_purged='5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-42';
+
+--- CHANGE REPLICATION SOURCE TO SOURCE_HOST='pdns-gtid-spike-src', SOURCE_PORT=3306, SOURCE_USER='cdc', SOURCE_PASSWORD='<redacted>', SOURCE_AUTO_POSITION=1, GET_SOURCE_PUBLIC_KEY=1
+--- replica> START REPLICA;
+
+OK: replica caught up to 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-42
+--- source> INSERT INTO pdns_spike.domains (id, name, type) VALUES (300, 'catchup.example', 'NATIVE');
+
+--- source> INSERT INTO pdns_spike.records (domain_id, name, type, content, ttl, prio, disabled, auth) VALUES (300, 'catchup.example', 'A', '192.0.2.220', 300, 0, 0, 1);
+
+source position after catch-up write: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-44
+OK: replica caught up to 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-44
+--- replica> SELECT name, name_reversed FROM pdns_spike.records WHERE domain_id=300;
++-----------------+-----------------+
+| name            | name_reversed   |
++-----------------+-----------------+
+| catchup.example | elpmaxe.puhctac |
++-----------------+-----------------+
+OK: replicated record name contains catchup.example
+OK: replicated generated column value contains elpmaxe.puhctac
+--- replica> STOP REPLICA;
+
+replica stopped at: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-44
+--- source> INSERT INTO pdns_spike.domains (id, name, type) VALUES (301, 'lost1.example', 'NATIVE'), (302, 'lost2.example', 'NATIVE');
+
+--- source> INSERT INTO pdns_spike.records (domain_id, name, type, content, ttl, prio, disabled, auth) VALUES (301, 'lost1.example', 'A', '192.0.2.221', 300, 0, 0, 1), (302, 'lost2.example', 'A', '192.0.2.222', 300, 0, 0, 1);
+
+--- source> FLUSH BINARY LOGS;
+
+gap binlog: binlog.000011
+--- source> SHOW BINARY LOGS;
++---------------+-----------+-----------+
+| Log_name      | File_size | Encrypted |
++---------------+-----------+-----------+
+| binlog.000010 |      1778 | No        |
+| binlog.000011 |       198 | No        |
++---------------+-----------+-----------+
+--- source> PURGE BINARY LOGS TO 'binlog.000011';
+
+--- source> SELECT @@GLOBAL.gtid_executed, @@GLOBAL.gtid_purged;
++-------------------------------------------+-------------------------------------------+
+| @@GLOBAL.gtid_executed                    | @@GLOBAL.gtid_purged                      |
++-------------------------------------------+-------------------------------------------+
+| 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-46 | 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-46 |
++-------------------------------------------+-------------------------------------------+
+--- replica> START REPLICA;
+
+--- replica status after retention loss
+*************************** 1. row ***************************
+             Replica_IO_State: 
+                  Source_Host: pdns-gtid-spike-src
+                  Source_User: cdc
+                  Source_Port: 3306
+                Connect_Retry: 60
+              Source_Log_File: binlog.000010
+          Read_Source_Log_Pos: 922
+               Relay_Log_File: relay-bin.000002
+                Relay_Log_Pos: 1093
+        Relay_Source_Log_File: binlog.000010
+           Replica_IO_Running: No
+          Replica_SQL_Running: Yes
+              Replicate_Do_DB: 
+          Replicate_Ignore_DB: 
+           Replicate_Do_Table: 
+       Replicate_Ignore_Table: 
+      Replicate_Wild_Do_Table: 
+  Replicate_Wild_Ignore_Table: 
+                   Last_Errno: 0
+                   Last_Error: 
+                 Skip_Counter: 0
+          Exec_Source_Log_Pos: 922
+              Relay_Log_Space: 1298
+              Until_Condition: None
+               Until_Log_File: 
+                Until_Log_Pos: 0
+           Source_SSL_Allowed: No
+           Source_SSL_CA_File: 
+           Source_SSL_CA_Path: 
+              Source_SSL_Cert: 
+            Source_SSL_Cipher: 
+               Source_SSL_Key: 
+        Seconds_Behind_Source: NULL
+Source_SSL_Verify_Server_Cert: No
+                Last_IO_Errno: 13114
+                Last_IO_Error: Got fatal error 1236 from source when reading data from binary log: 'Cannot replicate because the source purged required binary logs. Replicate the missing transactions from elsewhere, or provision a new replica from backup. Consider increasing the source's binary log expiration period. The GTID set sent by the replica is '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-44', and the missing transactions are '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:45-46''
+               Last_SQL_Errno: 0
+               Last_SQL_Error: 
+  Replicate_Ignore_Server_Ids: 
+             Source_Server_Id: 4130
+                  Source_UUID: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a
+             Source_Info_File: mysql.slave_master_info
+                    SQL_Delay: 0
+          SQL_Remaining_Delay: NULL
+    Replica_SQL_Running_State: Replica has read all relay log; waiting for more updates
+           Source_Retry_Count: 10
+                  Source_Bind: 
+      Last_IO_Error_Timestamp: 261206 04:28:09
+     Last_SQL_Error_Timestamp: 
+               Source_SSL_Crl: 
+           Source_SSL_Crlpath: 
+           Retrieved_Gtid_Set: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:43-44
+            Executed_Gtid_Set: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-44
+                Auto_Position: 1
+         Replicate_Rewrite_DB: 
+                 Channel_Name: 
+           Source_TLS_Version: 
+       Source_public_key_path: 
+        Get_Source_public_key: 1
+            Network_Namespace: 
+OK: replica IO stopped after retention loss contains Replica_IO_Running: No
+OK: replica retention error text contains purged required binary logs
+OK: replica retention error code contains 1236
+--- source error log for the failed replica connection
+2026-12-06T04:28:09.988709Z 103 [Warning] [MY-011809] [Server] Cannot replicate to server with server_uuid='5a4f6832-f12d-11f1-90bf-82ae58676fcf' because the present server has purged required binary logs. The connecting server needs to replicate the missing transactions from elsewhere, or be replaced by a new server created from a more recent backup. To prevent this error in the future, consider increasing the binary log expiration period on the present server. The missing transactions are '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:45-46'.
+OK: source retention log contains purged required binary logs
+
+===== Summary =====
+Observed on this run:
+- MySQL 8.4.13 with log_bin=ON, binlog_format=ROW, binlog_row_image=FULL,
+  gtid_mode=ON, enforce_gtid_consistency=ON.
+- SHOW BINARY LOG STATUS / SHOW BINARY LOGS / SHOW REPLICA STATUS work.
+- SHOW MASTER STATUS, SHOW MASTER LOGS, SHOW SLAVE STATUS, CHANGE MASTER TO,
+  and START SLAVE are syntax errors in 8.4.13.
+- REPLICATION SLAVE and REPLICATION CLIENT are still the grantable privilege
+  names; REPLICATION REPLICA is not valid grant syntax.
+- @@GLOBAL.gtid_executed needs no special privilege; SHOW BINARY LOG STATUS
+  needs REPLICATION CLIENT (or SUPER); binlog dumping needs REPLICATION SLAVE.
+- ROW/FULL INSERT/UPDATE/DELETE events are emitted per transaction; the ADR
+  0007 generated column appears as an ordinary column with its stored value.
+- DDL on records is a Query event with the literal SQL, in its own GTID.
+- Missing/purged files fail; GTID auto-position past retention fails with
+  error 1236 and the missing GTID range in Last_IO_Error.
+
+All checks completed.

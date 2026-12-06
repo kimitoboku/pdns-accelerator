@@ -1,0 +1,41 @@
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+# at 4
+#261206  4:28:07 server id 4130  end_log_pos 127 CRC32 0xb0e28a2c 	Start: binlog v 4, server v 8.4.13 created 261206  4:28:07
+# at 127
+#261206  4:28:07 server id 4130  end_log_pos 198 CRC32 0x215dedcd 	Previous-GTIDs
+# 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-40
+# at 198
+#261206  4:28:07 server id 4130  end_log_pos 275 CRC32 0xee87529c 	GTID	last_committed=0	sequence_number=1	rbr_only=no	original_committed_timestamp=1796531287271336	immediate_commit_timestamp=1796531287271336	transaction_length=244
+# original_commit_timestamp=1796531287271336 (2026-12-06 04:28:07.271336 UTC)
+# immediate_commit_timestamp=1796531287271336 (2026-12-06 04:28:07.271336 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531287271336*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:41'/*!*/;
+# at 275
+#261206  4:28:07 server id 4130  end_log_pos 442 CRC32 0xf32b4565 	Query	thread_id=74	exec_time=0	error_code=0	Xid = 307
+use `pdns_spike`/*!*/;
+SET TIMESTAMP=1796531287/*!*/;
+SET @@session.pseudo_thread_id=74/*!*/;
+SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=0, @@session.unique_checks=1, @@session.autocommit=1/*!*/;
+SET @@session.sql_mode=1168113696/*!*/;
+SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
+/*!\C latin1 *//*!*/;
+SET @@session.character_set_client=8,@@session.collation_connection=8,@@session.collation_server=255/*!*/;
+SET @@session.lc_time_names=0/*!*/;
+SET @@session.collation_database=DEFAULT/*!*/;
+/*!80011 SET @@session.default_collation_for_utf8mb4=255*//*!*/;
+/*!80013 SET @@session.sql_require_primary_key=0*//*!*/;
+ALTER TABLE pdns_spike.records ADD COLUMN spike_ddl_marker INT NULL
+/*!*/;
+# at 442
+#261206  4:28:07 server id 4130  end_log_pos 486 CRC32 0x12e2b9af 	Rotate to binlog.000009  pos: 4
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;

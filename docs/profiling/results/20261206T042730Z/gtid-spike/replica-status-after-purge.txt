@@ -1,0 +1,61 @@
+*************************** 1. row ***************************
+             Replica_IO_State: 
+                  Source_Host: pdns-gtid-spike-src
+                  Source_User: cdc
+                  Source_Port: 3306
+                Connect_Retry: 60
+              Source_Log_File: binlog.000010
+          Read_Source_Log_Pos: 922
+               Relay_Log_File: relay-bin.000002
+                Relay_Log_Pos: 1093
+        Relay_Source_Log_File: binlog.000010
+           Replica_IO_Running: No
+          Replica_SQL_Running: Yes
+              Replicate_Do_DB: 
+          Replicate_Ignore_DB: 
+           Replicate_Do_Table: 
+       Replicate_Ignore_Table: 
+      Replicate_Wild_Do_Table: 
+  Replicate_Wild_Ignore_Table: 
+                   Last_Errno: 0
+                   Last_Error: 
+                 Skip_Counter: 0
+          Exec_Source_Log_Pos: 922
+              Relay_Log_Space: 1298
+              Until_Condition: None
+               Until_Log_File: 
+                Until_Log_Pos: 0
+           Source_SSL_Allowed: No
+           Source_SSL_CA_File: 
+           Source_SSL_CA_Path: 
+              Source_SSL_Cert: 
+            Source_SSL_Cipher: 
+               Source_SSL_Key: 
+        Seconds_Behind_Source: NULL
+Source_SSL_Verify_Server_Cert: No
+                Last_IO_Errno: 13114
+                Last_IO_Error: Got fatal error 1236 from source when reading data from binary log: 'Cannot replicate because the source purged required binary logs. Replicate the missing transactions from elsewhere, or provision a new replica from backup. Consider increasing the source's binary log expiration period. The GTID set sent by the replica is '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-44', and the missing transactions are '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:45-46''
+               Last_SQL_Errno: 0
+               Last_SQL_Error: 
+  Replicate_Ignore_Server_Ids: 
+             Source_Server_Id: 4130
+                  Source_UUID: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a
+             Source_Info_File: mysql.slave_master_info
+                    SQL_Delay: 0
+          SQL_Remaining_Delay: NULL
+    Replica_SQL_Running_State: Replica has read all relay log; waiting for more updates
+           Source_Retry_Count: 10
+                  Source_Bind: 
+      Last_IO_Error_Timestamp: 261206 04:28:09
+     Last_SQL_Error_Timestamp: 
+               Source_SSL_Crl: 
+           Source_SSL_Crlpath: 
+           Retrieved_Gtid_Set: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:43-44
+            Executed_Gtid_Set: 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-44
+                Auto_Position: 1
+         Replicate_Rewrite_DB: 
+                 Channel_Name: 
+           Source_TLS_Version: 
+       Source_public_key_path: 
+        Get_Source_public_key: 1
+            Network_Namespace: 

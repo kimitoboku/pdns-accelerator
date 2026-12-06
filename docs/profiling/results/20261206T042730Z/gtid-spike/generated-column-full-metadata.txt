@@ -1,0 +1,116 @@
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+# at 4
+#261206  4:28:06 server id 4130  end_log_pos 127 CRC32 0xda60dc62 	Start: binlog v 4, server v 8.4.13 created 261206  4:28:06
+# at 127
+#261206  4:28:06 server id 4130  end_log_pos 198 CRC32 0xfbb31cda 	Previous-GTIDs
+# 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-36
+# at 198
+#261206  4:28:06 server id 4130  end_log_pos 277 CRC32 0xdb3d450f 	GTID	last_committed=0	sequence_number=1	rbr_only=yes	original_committed_timestamp=1796531286804708	immediate_commit_timestamp=1796531286804708	transaction_length=418
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286804708 (2026-12-06 04:28:06.804708 UTC)
+# immediate_commit_timestamp=1796531286804708 (2026-12-06 04:28:06.804708 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286804708*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:37'/*!*/;
+# at 277
+#261206  4:28:06 server id 4130  end_log_pos 358 CRC32 0x7163e4ce 	Query	thread_id=65	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+SET @@session.pseudo_thread_id=65/*!*/;
+SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=0, @@session.unique_checks=1, @@session.autocommit=1/*!*/;
+SET @@session.sql_mode=1168113696/*!*/;
+SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
+/*!\C latin1 *//*!*/;
+SET @@session.character_set_client=8,@@session.collation_connection=8,@@session.collation_server=255/*!*/;
+SET @@session.lc_time_names=0/*!*/;
+SET @@session.collation_database=DEFAULT/*!*/;
+/*!80011 SET @@session.default_collation_for_utf8mb4=255*//*!*/;
+BEGIN
+/*!*/;
+# at 358
+#261206  4:28:06 server id 4130  end_log_pos 523 CRC32 0x098cc9c3 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(`id` INT NOT NULL,
+#         `name` VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `master` VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `last_check` INT,
+#         `type` VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `notified_serial` INT UNSIGNED,
+#         `account` VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         `options` VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `catalog` VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# Primary Key(id)
+# at 523
+#261206  4:28:06 server id 4130  end_log_pos 585 CRC32 0x25b79227 	Write_rows: table id 88 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`domains`
+### SET
+###   @1=100 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='meta.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 585
+#261206  4:28:06 server id 4130  end_log_pos 616 CRC32 0xc0b970f2 	Xid = 270
+COMMIT/*!*/;
+# at 616
+#261206  4:28:06 server id 4130  end_log_pos 695 CRC32 0x917ba802 	GTID	last_committed=1	sequence_number=2	rbr_only=yes	original_committed_timestamp=1796531286857135	immediate_commit_timestamp=1796531286857135	transaction_length=464
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286857135 (2026-12-06 04:28:06.857135 UTC)
+# immediate_commit_timestamp=1796531286857135 (2026-12-06 04:28:06.857135 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286857135*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:38'/*!*/;
+# at 695
+#261206  4:28:06 server id 4130  end_log_pos 776 CRC32 0xca1d8ddd 	Query	thread_id=66	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+BEGIN
+/*!*/;
+# at 776
+#261206  4:28:06 server id 4130  end_log_pos 948 CRC32 0x28793296 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(`id` BIGINT NOT NULL,
+#         `domain_id` INT,
+#         `name` VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `type` VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `content` VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         `ttl` INT,
+#         `prio` INT,
+#         `disabled` TINYINT,
+#         `ordername` VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         `auth` TINYINT,
+#         `name_reversed` VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# Primary Key(id)
+# at 948
+#261206  4:28:06 server id 4130  end_log_pos 1049 CRC32 0xf664b7bd 	Write_rows: table id 102 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`records`
+### SET
+###   @1=13 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=100 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='meta.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.202' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.atem' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 1049
+#261206  4:28:06 server id 4130  end_log_pos 1080 CRC32 0x6c4340d6 	Xid = 274
+COMMIT/*!*/;
+# at 1080
+#261206  4:28:06 server id 4130  end_log_pos 1124 CRC32 0xd4b9504f 	Rotate to binlog.000007  pos: 4
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
