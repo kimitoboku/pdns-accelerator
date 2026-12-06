@@ -19,7 +19,8 @@ Not implemented or intentionally limited:
 - CNAME/DNAME chains are returned, not chased server-side.
 - `ANY` returns all RRsets at the name; RFC 8482 minimal-answer behavior is not
   implemented.
-- The server loads one memory zone; the library can hold multiple zones.
+- The server loads one zone with `--zone-file`, or multiple `*.zone` files with
+  `--zone-dir` (the file stem is the apex).
 - Only `domain`-based wire parsing/building is supported; no custom codec exists.
 
 ## DNSSEC
@@ -29,19 +30,23 @@ Not implemented or intentionally limited:
   `--dnssec-key-bundle` and NSEC denial. Positive answers, DNSKEY/RRSIG/NSEC
   queries at existing non-ENT names, NODATA, NXDOMAIN, wildcard cases, and DS
   presence/absence at a cut are signed; handler/SQL signing, NSEC3 online
-  proofs, strict referral proofs, automatic rollover rebuilds, and independent
-  resolver conformance are not. An explicit NSEC query at an empty
-  non-terminal is an explicit `SERVFAIL`. Missing keys or unsupported cases
-  return `SERVFAIL` rather than being served unsigned.
+  proofs, strict referral proofs, and automatic rollover rebuilds are not. An
+  explicit NSEC query at an empty non-terminal is an explicit `SERVFAIL`.
+  Missing keys or unsupported cases return `SERVFAIL` rather than being served
+  unsigned.
 - ADR 0010 defines the key boundary: keys are loaded out-of-band by the Rust
   control plane, no key material crosses the handler protocol, and signing uses
   a per-zone `SigningContext`. The key-bundle loader, signing context, signer,
   bounded cache, and rollover policy are wired for the memory slice; the cache
   is cleared on key-set replacement.
 - Missing or insufficient proofs return `SERVFAIL`; this is deliberate.
-- NSEC3 Opt-Out and DS-absence fixtures are incomplete.
-- Independent validating-resolver conformance (BIND/Unbound/Knot) has not been
-  recorded.
+- NSEC3 Opt-Out remains unimplemented.
+- Independent validating-resolver conformance is recorded for presigned
+  NSEC/NSEC3 and the memory NSEC online slice; see
+  `docs/profiling/p5-dnssec-conformance.md` and
+  `docs/profiling/p5-online-conformance.md`. Handler/SQL online signing,
+  NSEC3 online proofs, referral proof coverage, and non-13 online algorithms
+  remain open.
 - There is no dedicated signed-proof index; signed zones still materialize the
   zone's DNSSEC rows.
 
@@ -60,6 +65,14 @@ Not implemented or intentionally limited:
   signed proof indexes, and handler 0-RPC are not implemented. ADR 0011 defines
   the contract; the MySQL 8.4.13 API/privilege/event/retention behavior has been
   verified by a spike.
+- The memory backend's zone selection is a linear scan over the loaded zones.
+  It is fast for a few zones but falls to ~124k QPS at 1000 zones on the
+  benchmark host; the P7 name index uses a suffix-keyed map and stays flat.
+- The SQL reference adapter performs a domain-scoped DNSSEC-type scan for
+  unsigned zones. Without a `records(domain_id,type)` index, a 1M-row zone
+  exceeds the 50 ms query deadline and returns `SERVFAIL` (fail-closed). The
+  saturation capture uses a benchmark-only `pdns_ref` index so its resolution
+  path can be measured; this is not a production schema change.
 - Signed zones are `Unavailable` to the Name Index and fall back to the
   authoritative backend.
 - No general query cache exists.
@@ -81,9 +94,11 @@ Not implemented or intentionally limited:
 ## Evidence gaps
 
 The repository contains a 5-repetition 1M-record large-zone capture, a quick
-benchmark matrix, and SQL statement counters. It does **not** contain:
+benchmark matrix, a one-host 1k-1M-record / 1-1000-zone saturation comparison,
+and SQL statement counters. It does **not** contain:
 
-- a 10M-record run, cold/warm-cache matrix, or full matrix;
+- a 10M-record run, cold/warm-cache matrix, full matrix, or fixed-offered-rate
+  latency curves;
 - a PowerDNS call-graph/source-counter profile;
 - a full-mysqld+plugin ASan/UBSan build;
 - a coverage-guided fuzz campaign;

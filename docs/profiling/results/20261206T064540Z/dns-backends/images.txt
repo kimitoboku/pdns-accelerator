@@ -1,0 +1,8 @@
+== images ==
+pdns-accelerator-handler:latest sha256:7100957400b02eb346c8850338d96a33f1643fbb673f07c3ddbbc7aa1a24b27a 7100957400b0
+pdns-mysql-handler:8.4.13 sha256:9852f1c69c0c51901899cfd0cb76a5aacfd4396b57ea4bd24120eec11a2af40a 9852f1c69c0c
+pdns-bench-dnsperf:24.04 sha256:11a2c2a2b5598fb8a57c5a41cc0e9df2faadb87e24cda335b363686982b82d33 11a2c2a2b559
+mysql:8.4.13 sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5 dda33f32f0a2
+powerdns/pdns-auth-50:5.0.10 sha256:cdfeac364469d41adc908e20c605a544e97ed9bf1401735705671fc9456a29c7 cdfeac364469
+== handler plugin ==
+pdns_handler	0.1	ACTIVE

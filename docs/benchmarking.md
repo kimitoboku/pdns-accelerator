@@ -5,7 +5,7 @@ This page separates three things that are easy to confuse:
 | Category | Meaning | Exists here |
 |---|---|---|
 | Smoke | Local sanity check on a developer/compose machine | Yes |
-| Evidence | Reproducible capture with environment metadata and an immutable result directory | One 1M-record capture, one quick matrix |
+| Evidence | Reproducible capture with environment metadata and an immutable result directory | 1M-record captures, a quick matrix, DNSSEC conformance, and a one-host storage-backend saturation comparison |
 | Production baseline | Fixed target hardware, cold/warm cache, call-graph, sustained load | No |
 
 Nothing in `docs/profiling/results/` is a production baseline, a capacity plan,
@@ -21,6 +21,8 @@ or a stability guarantee.
 | `make bench-matrix` | Label depth, DO=0/1, qname distribution, NXDOMAIN ratio, concurrency, rate | `MATRIX_PROFILE=quick` is the tested profile; the full profile is 1560 runs and has not been run |
 | `make profile-pdns` | MySQL statement counters around a PowerDNS-only run | SQL counters, not a call graph |
 | `make evidence` | 5-rep large-zone + quick matrix + environment + SQL baseline | Writes a timestamped result directory |
+| `tools/gen_bench_dataset.py` | Generates multi-zone zonefiles, gmysql SQL, and NXDOMAIN query files | Fixture setup; not a loader for production data |
+| `tools/run_backend_bench.py` | Saturation comparison of PowerDNS, memory, name index, SQL reference, and handler | One host; no fixed-rate latency curve or 10M result |
 | `make soak` / `make soak-1h` | Chunked long-run harness | No soak result has been recorded |
 | `make fuzz-check` | Compiles the fuzz crate | Compile-only; needs cargo-fuzz/nightly for execution |
 | `make fuzz` / `make fuzz-10m` | Coverage-guided fuzzing | Not run; a 1000-run non-coverage smoke exists |
@@ -45,9 +47,21 @@ or a stability guarantee.
 `summary.json` reports 40 runs / 40,000 completed requests, 0 network errors,
 and 0 SERVFAIL. Those are fixture-local smoke results.
 
-It does **not** show:
+`docs/profiling/results/20261206T064540Z/dns-backends/` adds a one-host
+saturation comparison at 1-1000 zones, 1k-1M records per zone, and 0-100%
+NXDOMAIN. It contains 85 aggregated conditions and 255 runs with 0 lost
+queries and 0 SERVFAIL. The server side used five Cortex-X925 cores, PowerDNS
+caches were off, and the SQL reference adapter used a benchmark-only
+`records(domain_id,type)` index. The headline result is that the memory and
+name-index paths reach roughly 28x PowerDNS gmysql at one zone / 1M records,
+while the memory path falls to ~6x at 1000 zones because its zone selection is
+linear; the name index stays flat. See
+`docs/profiling/p6-backend-benchmark.md`.
+
+The captures do **not** show:
 
 - 10M-record behavior, cold/warm-cache effects, or a full matrix;
+- fixed-offered-rate latency curves below saturation;
 - PowerDNS call-graph/source-counter cost;
 - full-mysqld+plugin sanitizer behavior;
 - a coverage-guided fuzz campaign;
@@ -71,6 +85,22 @@ Faster sanity check:
 python3 tools/run_evidence.py --repetitions 1 --duration 0.5 --rate 20 \
   --output-dir /tmp/pdns-evidence-test
 ```
+
+Saturation comparison (requires the tuned/pinned MySQL containers and the
+`pdns-accelerator-handler:latest` auth-server image):
+
+```sh
+# Generate the nine datasets described in p6-backend-benchmark.md first.
+python3 tools/run_backend_bench.py \
+  --output /tmp/pdns-backend-bench \
+  --dataset-root /tmp/opencode/bench/datasets \
+  --server-cores 5-9 \
+  --loader-cores 0-4,10-19
+```
+
+The runner creates `pdns_ref`, loads each dataset into the PowerDNS,
+reference, and handler MySQL schemas, and writes `summary.json`,
+`summary.csv`, `summary.md`, and per-run dnsperf output.
 
 Never quote a `make bench` number as a production result. Update
 `docs/profiling/p6-hardening.md` and `docs/TODO.md` when a deferred measurement

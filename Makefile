@@ -1,4 +1,4 @@
-.PHONY: build test test-fault test-sql test-sql-legacy test-handler test-handler-fallback dnssec-conformance bench bench-large bench-matrix large-zone evidence profile-pdns soak soak-1h fuzz fuzz-10m fuzz-seeds fuzz-check deny secret-scan ci-check fmt clippy check run mysql-up mysql-down handler-up handler-down handler-reset stack-up stack-down stack-reset down
+.PHONY: build test test-fault test-sql test-sql-legacy test-handler test-handler-fallback dnssec-conformance bench bench-large bench-matrix bench-datasets bench-backends large-zone evidence profile-pdns soak soak-1h fuzz fuzz-10m fuzz-seeds fuzz-check deny secret-scan ci-check fmt clippy check run mysql-up mysql-down handler-up handler-down handler-reset stack-up stack-down stack-reset down
 
 build:
 	cargo build --workspace
@@ -63,6 +63,10 @@ FUZZ_SECONDS ?= 60
 EVIDENCE_REPETITIONS ?= 5
 EVIDENCE_DURATION ?= 5
 EVIDENCE_RATE ?= 200
+BENCH_BACKEND_OUTPUT ?= /tmp/pdns-backend-bench
+BENCH_BACKEND_DATASET_ROOT ?= /tmp/pdns-backend-datasets
+BENCH_BACKEND_SERVER_CORES ?= 5-9
+BENCH_BACKEND_LOADER_CORES ?= 0-4,10-19
 
 bench:
 	python3 tools/dns_bench.py --server 127.0.0.1 --port 5354 --label powerdns \
@@ -110,6 +114,24 @@ evidence:
 	python3 tools/run_evidence.py --repetitions $(EVIDENCE_REPETITIONS) \
 		--duration $(EVIDENCE_DURATION) --rate $(EVIDENCE_RATE) \
 		--zone $(LARGE_ZONE_NAME).
+
+bench-datasets:
+	@mkdir -p $(BENCH_BACKEND_DATASET_ROOT)
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z1-r1k --zones 1 --records-per-zone 1000 --ratios 0.5
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z10-r1k --zones 10 --records-per-zone 1000 --ratios 0.5
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z100-r1k --zones 100 --records-per-zone 1000 --ratios 0.5
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z1000-r1k --zones 1000 --records-per-zone 1000 --ratios 0,0.25,0.5,0.75,1
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z1-r10k --zones 1 --records-per-zone 10000 --ratios 0.5
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z1-r100k --zones 1 --records-per-zone 100000 --ratios 0.5
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z1-r1m --zones 1 --records-per-zone 1000000 --ratios 0,0.25,0.5,0.75,1
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z10-r100k --zones 10 --records-per-zone 100000 --ratios 0.5
+	python3 tools/gen_bench_dataset.py --output $(BENCH_BACKEND_DATASET_ROOT)/z100-r10k --zones 100 --records-per-zone 10000 --ratios 0.5
+
+bench-backends:
+	python3 tools/run_backend_bench.py --output $(BENCH_BACKEND_OUTPUT) \
+		--dataset-root $(BENCH_BACKEND_DATASET_ROOT) \
+		--server-cores $(BENCH_BACKEND_SERVER_CORES) \
+		--loader-cores "$(BENCH_BACKEND_LOADER_CORES)"
 
 profile-pdns:
 	tools/mysql_baseline.sh reset

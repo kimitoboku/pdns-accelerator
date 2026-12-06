@@ -11,8 +11,10 @@ Instructions for coding agents working in this repository.
 4. `docs/profiling/p3-cpp-handler-adapter.md`,
    `docs/profiling/p4-candidate-index.md`,
    `docs/profiling/p4-powerdns-baseline.md`,
-   `docs/profiling/p6-hardening.md`, and `docs/profiling/results/README.md`
-   (evidence, deferred items, raw-data layout).
+   `docs/profiling/p6-hardening.md`,
+   `docs/profiling/p6-backend-benchmark.md`, and
+   `docs/profiling/results/README.md` (evidence, deferred items, raw-data
+   layout).
 5. `README.md` (current status and commands).
 
 The architecture document describes the implemented state; it is not a claim
@@ -69,10 +71,12 @@ by guessing.
   0-RPC; the MySQL 8.4.13 API/privilege/event/retention behavior is verified in
   `docs/profiling/p7-mysql-gtid-spike.md`.
 - A 5-repetition 1M-record evidence capture, quick benchmark matrix, fallback
-  tests, fuzz harness/seed corpus, and PowerDNS SQL statement-count baseline
-  exist. No PowerDNS call-graph/source-counter profile, 10M-record result,
-  coverage-guided fuzz campaign, 1h soak run, or 72h soak result exists yet.
-  Deferred items are marked in `docs/profiling/p6-hardening.md`.
+  tests, fuzz harness/seed corpus, PowerDNS SQL statement-count baseline, and a
+  one-host 1k-1M-record / 1-1000-zone NXDOMAIN saturation comparison
+  (`docs/profiling/p6-backend-benchmark.md`) exist. No PowerDNS
+  call-graph/source-counter profile, 10M-record result, fixed-rate latency
+  curve, coverage-guided fuzz campaign, 1h soak run, or 72h soak result exists
+  yet. Deferred items are marked in `docs/profiling/p6-hardening.md`.
 - `docs/TODO.md` is the authoritative roadmap. It includes M3 "OSS public
   readiness" (legal/license review, security, docs, remote CI, release gates)
   and M4 production readiness. OSS publication is a milestone, not evidence of
@@ -123,7 +127,10 @@ compose SQL/PowerDNS/handler endpoints; it is a smoke run, not a baseline.
 `make bench-large` runs 100% unique-NXDOMAIN load against it, and
 `make profile-pdns` captures MySQL statement counters. `make evidence` collects
 the 5-rep large-zone, quick matrix, environment, and SQL baseline into
-`docs/profiling/results/<timestamp>/`. `make bench-matrix` covers label depth,
+`docs/profiling/results/<timestamp>/`. `make bench-datasets` and
+`make bench-backends` generate and run the one-host saturation comparison
+(`docs/profiling/p6-backend-benchmark.md`); they assume the tuned/pinned MySQL
+containers used by that capture. `make bench-matrix` covers label depth,
 DO=0/1, qname distributions, NXDOMAIN ratios, concurrency, and rate.
 `make test-sql-legacy` covers the SQL legacy-schema fallback;
 `PDNS_FALLBACK_TEST_CONFIRM=1 make test-handler-fallback` is destructive to the
@@ -373,8 +380,9 @@ checks.
   C++ core/golden tests.
 - PowerDNS 5.x call-graph/source-counter baseline; the SQL statement-count
   baseline is not a call graph.
-- 10M-record, cold/warm-cache, and full-matrix measurements; the 1M and
-  quick-matrix smokes are fixture-local.
+- 10M-record, cold/warm-cache, full-matrix, and fixed-rate latency
+  measurements; the 1M saturation comparison and quick-matrix smoke are
+  single-host fixture results.
 - Production benchmark baseline, coverage-guided fuzzing, 1h soak evidence, and
   72h soak. A fuzz harness/seed corpus and CI workflow exist, but CI has not run
   on GitHub yet.

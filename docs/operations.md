@@ -9,6 +9,7 @@ failover guarantee, or supported upgrade path. See `docs/limitations.md`.
 |---|---|---|---|
 | Memory demo | `cargo run -p auth-server` | Built-in `example.com.` fixture | Protocol/engine smoke |
 | Zonefile | `cargo run -p auth-server -- --zone-file ./example.zone --origin example.com. --zone-id 1` | One memory zone | Fixture experiments |
+| Zone directory | `cargo run -p auth-server -- --zone-dir ./zones` | One memory zone per `*.zone` file | Multi-zone memory experiments |
 | Online signing | `cargo run -p auth-server -- --zone-file ./example.zone --dnssec-key-bundle /path/to/keys` | Memory zone + ADR 0010 signing context | Memory-only NSEC online-signing evaluation |
 | Name Index | `cargo run -p auth-server -- --name-index` | Memory zone + P7 snapshot | P7 evaluation only |
 | Handler | `cargo run -p auth-server -- --handler-socket /run/pdns/handler.sock` | C++ MySQL plugin over UDS | P3/P4/P5 comparison |
@@ -25,10 +26,12 @@ CLI flags have environment equivalents:
 |---|---|---|
 | `--listen` | `AUTH_LISTEN` | `127.0.0.1:5353` |
 | `--zone-file` | `AUTH_ZONE_FILE` | none |
-| `--zone-origin` | `AUTH_ZONE_ORIGIN` | `example.com.` |
+| `--zone-dir` | `AUTH_ZONE_DIR` | none |
+| `--origin` | `AUTH_ZONE_ORIGIN` | `example.com.` |
 | `--zone-id` | `AUTH_ZONE_ID` | `1` |
 | `--disable-tcp` | `AUTH_DISABLE_TCP` | false |
 | `--handler-socket` | `AUTH_HANDLER_SOCKET` | none |
+| `--handler-connections` | `AUTH_HANDLER_CONNECTIONS` | `1` |
 | `--mysql-url` | `AUTH_MYSQL_URL` | none |
 | `--name-index` | `AUTH_NAME_INDEX` | false |
 | `--dnssec-key-bundle` | `AUTH_DNSSEC_KEY_BUNDLE` | none |

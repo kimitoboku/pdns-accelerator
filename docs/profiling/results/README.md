@@ -4,10 +4,12 @@ This directory holds raw output from `tools/run_evidence.py`. Each run writes a
 timestamped subdirectory (`YYYYMMDDTHHMMSSZ`) so evidence stays attributable to a
 single capture.
 
-Latest local capture: `20261205T132658Z` (5 repetitions, 1M-record large zone,
-quick matrix, MySQL baseline). It contains 40 runs / 40,000 completed requests,
-0 network errors, and 0 SERVFAIL. Treat the contents as immutable; archive or copy a run rather
-than editing it in place.
+Latest `run_evidence.py` capture: `20261205T132658Z` (5 repetitions, 1M-record
+large zone, quick matrix, MySQL baseline). It contains 40 runs / 40,000
+completed requests, 0 network errors, and 0 SERVFAIL. Later targeted captures
+(DNSSEC conformance and the storage-backend saturation comparison) are listed
+below. Treat the contents as immutable; archive or copy a run rather than
+editing it in place.
 
 The `20261206T042730Z/gtid-spike/` directory is a separate MySQL 8.4.13
 GTID/binlog verification spike, not a performance capture. See
@@ -20,6 +22,13 @@ performance or production-resolver capture. See
 
 `20261206T051021Z/dnssec-conformance/` adds the memory online-signing cases
 (`--dnssec-key-bundle`, NSEC denial). See `docs/profiling/p5-online-conformance.md`.
+
+The `20261206T064540Z/dns-backends/` directory is a one-host saturation
+comparison of PowerDNS 5.0.10 gmysql, the memory backend, the P7 name index,
+the SQL reference adapter, and the C++ handler. It covers 1-1000 zones,
+1k-1M records per zone, and 0-100% NXDOMAIN with 255 dnsperf runs. It is not a
+10M-record or production-capacity result. See
+`docs/profiling/p6-backend-benchmark.md`.
 
 ## What this is (and is not)
 

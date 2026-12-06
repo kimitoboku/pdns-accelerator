@@ -55,7 +55,7 @@ comparison; they are not in the accelerator's serving data path.
 
 | Mode | Selected by | Storage | Intended use |
 |---|---|---|---|
-| Memory | default, or `--zone-file` | `MemoryStorage` | Local development and engine tests; optional `--dnssec-key-bundle` online signing |
+| Memory | default, `--zone-file`, or `--zone-dir` | `MemoryStorage` | Local development and engine tests; optional `--dnssec-key-bundle` online signing |
 | Indexed memory | `--name-index` | `IndexedStorage<MemoryStorage>` | P7 full-build snapshot smoke path |
 | SQL reference | `--mysql-url` with `sql` feature | `SqlStorage` | Differential tests and benchmarks |
 | Handler | `--handler-socket` | `HandlerStorage` | MySQL-backed P3/P4/P5 path |
@@ -63,12 +63,13 @@ comparison; they are not in the accelerator's serving data path.
 Backend selection in `auth-server` is ordered: handler if configured, otherwise
 SQL if configured at build time and requested, otherwise memory. `--name-index`
 is rejected with the handler or SQL backends and currently works only with the
-memory backend. A server process loads one memory zone; `MemoryStorage` itself
-can hold multiple zones.
+memory backend. `--zone-file` loads one memory zone; `--zone-dir` loads one
+`*.zone` file per zone and uses the file stem as the apex.
 
 ```sh
 cargo run -p auth-server -- --listen 127.0.0.1:5353
 cargo run -p auth-server -- --name-index --zone-file zone.txt
+cargo run -p auth-server -- --zone-dir ./zones
 cargo run -p auth-server --features sql -- --mysql-url mysql://...
 cargo run -p auth-server -- --handler-socket /run/pdns/handler.sock
 ```
@@ -183,8 +184,8 @@ transaction, table, and cursor types never cross this boundary.
 
 `crates/handler-client` is the Rust UDS client and implements
 `AuthoritativeStorage`. It supports multiple connection slots, with one
-in-flight request per slot. The current `auth-server` constructs the default
-configuration with one slot; the pool can be enlarged by a caller.
+in-flight request per slot. `auth-server --handler-connections` controls the
+pool size (default 1).
 
 On connect it performs `HELLO` and validates the protocol version and maximum
 request/response sizes. Reconnect, HELLO, and the request share the query
@@ -339,8 +340,11 @@ architectural invariant.
 ### 6.1 Memory backend
 
 `MemoryZone::from_zonefile` builds immutable nodes, cuts, DNAMEs, and ENT names.
-`MemoryStorage` selects the longest matching zone. For QTYPE=DS it prefers the
-parent zone when one exists. `compute_name_facts` walks the suffix path from
+`--zone-dir` builds one zone per `*.zone` file. `MemoryStorage` selects the
+longest matching zone with a linear scan over its zone list; for QTYPE=DS it
+prefers the parent zone when one exists. The scan is cheap for a few zones but
+becomes visible at 1000 zones (see `docs/profiling/p6-backend-benchmark.md`);
+the P7 name index uses a suffix-keyed map instead. `compute_name_facts` walks the suffix path from
 apex to QNAME to find the first cut or strict-ancestor DNAME, then classifies
 the QNAME as Present, ENT, or Absent, and finds the closest encloser and
 wildcard. DNSSEC proof candidates are added when the zone is signed.

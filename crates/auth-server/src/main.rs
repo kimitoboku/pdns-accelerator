@@ -71,6 +71,11 @@ struct Args {
     #[arg(long, env = "AUTH_ZONE_FILE")]
     zone_file: Option<PathBuf>,
 
+    /// Directory of `*.zone` files, one zone per file. The file stem is the
+    /// zone apex (for example `example.com.zone` serves `example.com.`).
+    #[arg(long, env = "AUTH_ZONE_DIR")]
+    zone_dir: Option<PathBuf>,
+
     /// Zone apex used for the loaded zonefile.
     #[arg(long, default_value = "example.com.", env = "AUTH_ZONE_ORIGIN")]
     origin: String,
@@ -86,6 +91,10 @@ struct Args {
     /// Use a MySQL handler adapter over this Unix socket instead of memory.
     #[arg(long, env = "AUTH_HANDLER_SOCKET")]
     handler_socket: Option<PathBuf>,
+
+    /// Number of pooled handler RPC connections.
+    #[arg(long, default_value_t = 1, env = "AUTH_HANDLER_CONNECTIONS")]
+    handler_connections: usize,
 
     /// Use the SQL reference adapter against this MySQL URL (test/benchmark only).
     #[cfg(feature = "sql")]
@@ -113,6 +122,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut origin = Name::from_str(&args.origin)?;
     origin.make_canonical();
 
+    if args.handler_connections == 0 {
+        return Err("--handler-connections must be at least 1".into());
+    }
+    if args.zone_file.is_some() && args.zone_dir.is_some() {
+        return Err("--zone-file and --zone-dir are mutually exclusive".into());
+    }
+    if args.zone_dir.is_some() && args.handler_socket.is_some() {
+        return Err("--zone-dir requires the memory backend".into());
+    }
+    #[cfg(feature = "sql")]
+    if args.zone_dir.is_some() && args.mysql_url.is_some() {
+        return Err("--zone-dir requires the memory backend".into());
+    }
+    if args.zone_dir.is_some() && args.dnssec_key_bundle.is_some() {
+        return Err("--dnssec-key-bundle requires a single --zone-file".into());
+    }
     if args.name_index && args.handler_socket.is_some() {
         return Err("--name-index currently requires the memory backend".into());
     }
@@ -132,7 +157,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let (backend, source) = if let Some(socket) = &args.handler_socket {
-        let adapter = HandlerStorage::connect(HandlerConfig::new(socket)).await?;
+        let config = HandlerConfig::new(socket).with_connections(args.handler_connections);
+        let adapter = HandlerStorage::connect(config).await?;
         (
             Backend::Handler(adapter),
             format!("handler adapter at {}", socket.display()),
@@ -153,7 +179,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let udp = tokio::spawn(serve_udp(Arc::clone(&storage), args.listen, policy.clone()));
 
     let tcp = if args.disable_tcp {
-        tokio::spawn(async { Ok::<(), std::io::Error>(()) })
+        // Keep the select arm pending; an immediately-ready task would shut
+        // down the UDP listener as soon as the runtime polls it.
+        tokio::spawn(async {
+            std::future::pending::<()>().await;
+            Ok::<(), std::io::Error>(())
+        })
     } else {
         let listener = TcpListener::bind(args.listen).await?;
         tokio::spawn(serve_tcp(Arc::clone(&storage), listener, policy.clone()))
@@ -189,10 +220,59 @@ fn select_plain_backend(
     load_memory_backend(args, origin)
 }
 
+fn load_zone_dir(
+    dir: &std::path::Path,
+    first_zone_id: i64,
+) -> Result<Vec<auth_storage::MemoryZone>, Box<dyn std::error::Error>> {
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "zone"))
+        .collect();
+    paths.sort();
+
+    let mut zones = Vec::with_capacity(paths.len());
+    for (index, path) in paths.iter().enumerate() {
+        let stem = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .ok_or_else(|| format!("zone file {} has no UTF-8 stem", path.display()))?;
+        let mut apex = Name::from_str(stem)?;
+        apex.make_canonical();
+        let text = std::fs::read_to_string(path)?;
+        let zone_id = first_zone_id
+            .checked_add(index as i64)
+            .ok_or("zone id overflow")?;
+        let mut builder = MemoryZoneBuilder::new(zone_id, apex)?;
+        builder.insert_zonefile(&text)?;
+        zones.push(builder.build()?);
+    }
+    if zones.is_empty() {
+        return Err(format!("no *.zone files found in {}", dir.display()).into());
+    }
+    Ok(zones)
+}
+
 fn load_memory_backend(
     args: &Args,
     origin: &Name,
 ) -> Result<(Backend, String), Box<dyn std::error::Error>> {
+    if let Some(dir) = &args.zone_dir {
+        let zones = load_zone_dir(dir, args.zone_id)?;
+        let count = zones.len();
+        let source = format!("{count} zones from {}", dir.display());
+        let storage = MemoryStorage::new(zones);
+        if args.name_index {
+            let snapshot = NameIndexSnapshot::from_memory_storage(Generation(1), &storage);
+            let index = PublishedNameIndex::new(snapshot, IndexPolicy::Authoritative);
+            return Ok((
+                Backend::Indexed(IndexedStorage::new(index, storage)),
+                format!("{source} + P7 name index generation 1"),
+            ));
+        }
+        return Ok((Backend::Memory(storage), source));
+    }
+
     let (zone_text, source) = match &args.zone_file {
         Some(path) => (std::fs::read_to_string(path)?, path.display().to_string()),
         None => (DEMO_ZONE.to_string(), "built-in demo zone".to_string()),
@@ -332,10 +412,12 @@ www.example.com.     300 IN A   192.0.2.10
         Args {
             listen: "127.0.0.1:0".parse().unwrap(),
             zone_file: Some(zone_file),
+            zone_dir: None,
             origin: "example.com.".to_string(),
             zone_id: 1,
             disable_tcp: true,
             handler_socket: None,
+            handler_connections: 1,
             #[cfg(feature = "sql")]
             mysql_url: None,
             name_index: false,
@@ -421,6 +503,48 @@ www.example.com.     300 IN A   192.0.2.10
             .unwrap()
             .filter_map(Result::ok)
             .any(|record| record.rtype() == Rtype::NSEC));
+    }
+
+    #[tokio::test]
+    async fn zone_dir_serves_multiple_zones() {
+        let dir = TempDir::new("zone-dir");
+        fs::write(dir.path().join("example.com.zone"), ZONE).unwrap();
+        fs::write(
+            dir.path().join("example.net.zone"),
+            r#"
+example.net.        3600 IN SOA ns1.example.net. hostmaster.example.net. 1 7200 3600 1209600 300
+example.net.        3600 IN NS  ns1.example.net.
+ns1.example.net.    3600 IN A   192.0.2.54
+www.example.net.     300 IN A   192.0.2.20
+"#,
+        )
+        .unwrap();
+
+        let origin = Name::from_str("example.com.").unwrap();
+        let zone_dir = Args {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            zone_file: None,
+            zone_dir: Some(dir.path().to_path_buf()),
+            origin: origin.to_string(),
+            zone_id: 10,
+            disable_tcp: true,
+            handler_socket: None,
+            handler_connections: 1,
+            #[cfg(feature = "sql")]
+            mysql_url: None,
+            name_index: false,
+            dnssec_key_bundle: None,
+        };
+        let (backend, source) = load_memory_backend(&zone_dir, &origin).unwrap();
+        assert!(source.contains("2 zones"));
+
+        for name in ["www.example.com.", "www.example.net."] {
+            let response = resolve(&backend, name, Rtype::A, false).await;
+            assert_eq!(response.header().rcode(), Rcode::NOERROR);
+            assert!(answer_has(&response, Rtype::A));
+        }
+        let missing = resolve(&backend, "missing.example.net.", Rtype::A, false).await;
+        assert_eq!(missing.header().rcode(), Rcode::NXDOMAIN);
     }
 
     #[test]

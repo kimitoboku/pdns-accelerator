@@ -54,8 +54,19 @@ pre-release and does not yet have production support.
 - MySQL 8.4.13 GTID/binlog spike with a reproducer, raw evidence, and verified
   API/privilege/event/retention behavior under
   `docs/profiling/p7-mysql-gtid-spike.md`.
+- Multi-zone memory serving via `auth-server --zone-dir` (one `*.zone` file per
+  zone, file stem as apex) and a configurable handler RPC connection pool via
+  `--handler-connections`.
+- Saturation benchmark harness (`tools/gen_bench_dataset.py`,
+  `tools/dnsperf_bench.py`, `tools/run_backend_bench.py`) and a one-host
+  comparison of PowerDNS gmysql, memory, name index, SQL reference, and the
+  C++ handler across zones, record counts, and NXDOMAIN ratios
+  (`docs/profiling/p6-backend-benchmark.md`).
 
 ### Changed
+
+- Fixed `--disable-tcp` so the UDP listener remains active instead of exiting
+  immediately with the placeholder TCP task.
 
 - Removed the TCP peer-IP field from the debug log to keep the no-source-IP
   logging invariant.

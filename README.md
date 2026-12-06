@@ -12,7 +12,8 @@ Current implementation architecture: `docs/architecture.md`
 > adapter, and C++ MySQL handler adapter are tested against MySQL 8.4.13. P4
 > includes candidate-name index seeks, an optional reverse-name suffix index,
 > aggregate metrics, and local smoke/large-zone/matrix harnesses; a 5-repetition
-> 1M-record smoke has been run. P5 serves presigned RRSIG/NSEC/NSEC3 data and
+> 1M-record smoke and a one-host saturation comparison have been run. P5 serves
+> presigned RRSIG/NSEC/NSEC3 data and
 > can online-sign memory zones with an explicit key bundle (NSEC denial).
 > P7 provides a full-build immutable name index and explicit generation
 > publication; MySQL CDC and the handler 0-RPC path are deferred. PowerDNS
@@ -46,7 +47,7 @@ Current implementation architecture: `docs/architecture.md`
 | Handler live/fault suite | Implemented | C++ golden/ASan (candidate planner and DNSSEC proof selection), live memory differential including signed NSEC/NSEC3 zones, snapshot, queue, timeout, DDL, disconnect, restart, and P4 suffix-index/metrics checks via `make test-handler` |
 | ADR 0007 fallback | Verified | C++ legacy-schema script and SQL `legacy_schema_fallback_matches_memory` |
 | Evidence archive | 5-rep 1M smoke | `docs/profiling/results/20261205T132658Z/`; 40 runs, 40,000 completed, 0 errors, 0 SERVFAIL |
-| P4/P6 profiling harness | Implemented | `tools/dns_bench.py`, `bench_matrix.py`, `gen_pdns_zone.py`, `run_evidence.py`, `mysql_baseline.sh`, and `soak.py`; local evidence only |
+| P4/P6 profiling harness | Implemented | `tools/dns_bench.py`, `bench_matrix.py`, `gen_pdns_zone.py`, `run_evidence.py`, `mysql_baseline.sh`, `soak.py`, and the saturation harness `gen_bench_dataset.py` / `dnsperf_bench.py` / `run_backend_bench.py`; local evidence only |
 | P4 reverse-name index | Implemented (optional migration) | `records.name_reversed` + `domain_id_name_reversed`; removes descendant scan when applied; ADR 0007 |
 | PowerDNS SQL baseline | Harness implemented | `tools/mysql_baseline.sh` and `make profile-pdns`; SQL statement counts, not a call graph; see `docs/profiling/p4-powerdns-baseline.md` |
 | PowerDNS call-graph baseline | Not complete | compose provides PowerDNS 5.0.10; no call-graph/source-counter profile |
@@ -54,7 +55,7 @@ Current implementation architecture: `docs/architecture.md`
 | Name Index / CDC | Core + control plane + one-shot binlog | memory full-build snapshot/publication; `p7-cdc` adds GTID-anchored SQL snapshot, schema fingerprint, idempotent applier, publication gate, and a one-shot `mysqlbinlog`/`mysql_common` transport; continuous tailing, serving wiring, barriers, and handler 0-RPC remain open; ADR 0009 and ADR 0011 |
 | Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
 | Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
-| Benchmarks / 72h soak | Harness + 5-rep 1M smoke | 1M 5-rep and quick-matrix evidence exist; 10M, production baseline, and 72h soak are deferred |
+| Benchmarks / 72h soak | Harness + 1M saturation comparison | 1M 5-rep offered-rate smoke, quick matrix, and a one-host 1k-1M-record / 1-1000-zone / 0-100% NXDOMAIN saturation comparison exist; 10M, fixed-rate latency curves, production baseline, call graph, and 72h soak are deferred. See `docs/profiling/p6-backend-benchmark.md` |
 | Deferred P6/P5/P7 | Marked | 10M, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, expanded remote CI run, handler/SQL online signing, NSEC3 online proofs, rollover automation, MySQL CDC/handler 0-RPC |
 
 ## What works now
@@ -198,16 +199,26 @@ cargo run -p auth-server -- \
   --zone-id 1
 ```
 
+Serve multiple memory zones from a directory (the file stem is the apex):
+
+```sh
+cargo run -p auth-server -- \
+  --listen 127.0.0.1:5353 \
+  --zone-dir ./zones
+```
+
 ### `auth-server` options
 
 | Option | Environment | Default | Meaning |
 |---|---|---|---|
 | `--listen` | `AUTH_LISTEN` | `127.0.0.1:5353` | UDP and TCP listen address |
 | `--zone-file` | `AUTH_ZONE_FILE` | built-in demo | memory-backend zonefile |
-| `--origin` | `AUTH_ZONE_ORIGIN` | `example.com.` | zone apex for that file |
-| `--zone-id` | `AUTH_ZONE_ID` | `1` | zone ID passed to the engine |
+| `--zone-dir` | `AUTH_ZONE_DIR` | unset | memory-backend directory of `*.zone` files; the file stem is the apex |
+| `--origin` | `AUTH_ZONE_ORIGIN` | `example.com.` | zone apex for `--zone-file` |
+| `--zone-id` | `AUTH_ZONE_ID` | `1` | first zone ID passed to the engine |
 | `--disable-tcp` | `AUTH_DISABLE_TCP` | `false` | UDP only |
 | `--handler-socket` | `AUTH_HANDLER_SOCKET` | unset | use a handler RPC UDS instead of memory |
+| `--handler-connections` | `AUTH_HANDLER_CONNECTIONS` | `1` | pooled handler RPC connections |
 | `--mysql-url` | `AUTH_MYSQL_URL` | unset | SQL reference adapter (`--features sql` builds only) |
 | `--name-index` | `AUTH_NAME_INDEX` | `false` | build P7 generation 1 over the memory zone (not handler/SQL) |
 | `--dnssec-key-bundle` | `AUTH_DNSSEC_KEY_BUNDLE` | unset | memory-only online signing from an ADR 0010 key bundle (NSEC denial; rejected with handler/SQL/name-index) |
@@ -377,6 +388,8 @@ make bench
 make bench-matrix MATRIX_PROFILE=quick BENCH_DURATION=2 BENCH_RATE=200
 make large-zone LARGE_ZONE_RECORDS=1000000
 make bench-large
+make bench-datasets
+make bench-backends
 make profile-pdns
 make evidence
 make soak SOAK_DURATION_HOURS=0.1
@@ -388,8 +401,11 @@ make fuzz-10m
 
 `make bench` uses `tools/dns_bench.py`; it is a load-generator-limited smoke
 run, not a PowerDNS call-graph baseline. `make large-zone` loads the same
-fixture into both MySQL containers. `make profile-pdns` records MySQL SQL
-statement counters for PowerDNS; see `docs/profiling/p4-powerdns-baseline.md`.
+fixture into both MySQL containers. `make bench-datasets` and
+`make bench-backends` generate and run the one-host saturation comparison
+described in `docs/profiling/p6-backend-benchmark.md`; they assume the tuned,
+pinned MySQL containers used by that capture. `make profile-pdns` records MySQL
+SQL statement counters for PowerDNS; see `docs/profiling/p4-powerdns-baseline.md`.
 `make evidence` runs the 5-repetition large-zone, quick matrix, and SQL
 baseline capture into `docs/profiling/results/<timestamp>/`. `make soak` is a
 chunked harness; a 72h run has not been performed. `make soak-1h` and
@@ -399,7 +415,7 @@ depth, DO=0/1, qname distributions, NXDOMAIN ratios, concurrency, and rate.
 `make fuzz-check` compiles the fuzz targets; `make fuzz` needs cargo-fuzz and
 nightly.
 
-The default workspace has 175 Rust unit/integration tests; the `sql` feature
+The default workspace has 176 Rust unit/integration tests; the `sql` feature
 adds candidate-zone, reverse-name, DNSSEC differential, legacy-fallback, and P7
 CDC snapshot cases. The SQL differential and P7 CDC MySQL tests are skipped
 unless `TEST_MYSQL_URL` is set. The binlog transport has a separate disposable

@@ -181,7 +181,12 @@ require the legal/license gate to pass before any binary or source release.
 ## M2: P6 production evidence
 
 - [ ] Run 10M-record 5-repetition measurements on fixed Linux hardware.
-- [ ] Run cold/warm cache, deep-label, full matrix, and mixed workloads.
+- [x] Capture a one-host saturation comparison of PowerDNS gmysql, memory,
+      P7 name index, SQL reference, and the C++ handler across 1-1000 zones,
+      1k-1M records/zone, and 0-100% NXDOMAIN (`docs/profiling/p6-backend-benchmark.md`).
+      This is not a 10M, fixed-rate-latency, or production-hardware result.
+- [ ] Run cold/warm cache, deep-label, full matrix, and fixed-rate latency
+      workloads.
 - [ ] Capture PowerDNS 5.x call-graph/source counters (perf/eBPF or source
       instrumentation), not just SQL statement counts.
 - [ ] Build and run full-mysqld+plugin ASan/UBSan; keep C++ core/golden ASan.

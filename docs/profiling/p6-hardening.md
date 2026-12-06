@@ -1,11 +1,11 @@
 # P6 hardening and deferred evidence
 
 Status: P6 harnesses and local evidence are implemented. A 5-repetition
-large-zone evidence capture, quick matrix, fallback tests, and SQL baseline
-exist. Items that require a long run, large fixed hardware, Linux kernel
-tracing, a full mysqld sanitizer build, or a separate DNSSEC/Name Index
-milestone are explicitly marked **DEFERRED** below. Overall milestones and the
-OSS publication gate are in `docs/TODO.md`.
+large-zone evidence capture, quick matrix, fallback tests, SQL baseline, and a
+one-host storage-backend saturation comparison exist. Items that require a long
+run, large fixed hardware, Linux kernel tracing, a full mysqld sanitizer build,
+or a separate DNSSEC/Name Index milestone are explicitly marked **DEFERRED**
+below. Overall milestones and the OSS publication gate are in `docs/TODO.md`.
 
 ## Implemented locally
 
@@ -32,6 +32,38 @@ Handler aggregate: `zone_index_seeks=5000`, `record_index_seeks=4000`,
 Raw evidence: `docs/profiling/results/20261205T132658Z/`. The capture contains
 15 large-zone runs, 24 matrix runs, environment metadata, and MySQL baseline
 snapshots. Totals: 40 runs, 40,000 completed, 0 network errors, 0 SERVFAIL.
+
+Note that the 200 QPS offered-rate measurement above is a smoke run. The
+saturation numbers below are separate and much higher.
+
+### Storage-backend saturation comparison
+
+`tools/run_backend_bench.py` compares PowerDNS 5.0.10 gmysql, the memory
+backend, the P7 name index, the SQL reference adapter, and the C++ handler on
+one Linux host. It varies zones (1, 10, 100, 1000), records per zone
+(1k-1M), and NXDOMAIN ratio (0-100%). DNSSEC is off and PowerDNS packet/query
+caches are disabled. The server side used five Cortex-X925 cores; the loader
+used the other 15 cores. Median of 3x10 s; 0 lost queries and 0 SERVFAIL.
+
+Representative 50% NXDOMAIN results:
+
+| Dataset | PowerDNS | Memory | Name index | SQL reference | Handler |
+|---|---:|---:|---:|---:|---:|
+| 1 zone, 1M records | 18,768 | 533,127 | 518,473 | 5,281 | 107,726 |
+| 1000 zones, 1k records/zone | 19,649 | 123,733 | 581,234 | 5,204 | 101,237 |
+
+The memory backend's linear zone selection is visible at 1000 zones
+(~124k QPS, down from ~554k at one zone); the name index stays flat at
+~518-581k. The handler is ~5x PowerDNS and stable across zone counts. The SQL
+reference adapter is slower than PowerDNS; it is a reference/test adapter and
+the benchmark used a dedicated `pdns_ref` schema with an extra
+`records(domain_id,type)` index so the adapter's DNSSEC-row scan does not
+exceed its 50 ms deadline on 1M rows.
+
+Raw evidence: `docs/profiling/results/20261206T064540Z/dns-backends/`.
+Method, caveats, and all tables: `docs/profiling/p6-backend-benchmark.md`.
+This is not a 10M-record, cold-cache, fixed-rate-latency, or production-hardware
+result.
 
 ### Quick benchmark matrix
 
@@ -102,7 +134,8 @@ These are marked deferred rather than claimed complete.
 
 | Item | Reason | Existing preparation |
 |---|---|---|
-| 10M-record zone measurement | Time/disk-heavy; 1M smoke exists | `make large-zone LARGE_ZONE_RECORDS=10000000` and `make bench-large` |
+| 10M-record zone measurement | Time/disk-heavy; 1M smoke and 1M saturation comparison exist | `make large-zone LARGE_ZONE_RECORDS=10000000`, `make bench-large`, and `tools/run_backend_bench.py` |
+| Fixed-rate latency curves / cold-cache matrix | The saturation capture is closed-loop and warm | Add a `-Q`/rate sweep and a cache-reset step to the saturation harness |
 | 1h soak + 10min fuzz evidence | Wall-clock/toolchain; short smoke only | `make soak-1h`, `make fuzz-10m`; cargo-fuzz/nightly not installed |
 | 72h soak | Wall-clock duration | `make soak SOAK_DURATION_HOURS=72`; short smoke only |
 | Full-mysqld+plugin ASan/UBSan | Full server build cost; current ASan/UBSan covers only C++ core/golden tests | C++ core/golden sanitizer build in the adapter image; no full mysqld sanitizer build |
@@ -117,6 +150,7 @@ These are marked deferred rather than claimed complete.
 make bench-matrix MATRIX_PROFILE=quick BENCH_DURATION=2 BENCH_RATE=200
 make large-zone LARGE_ZONE_RECORDS=1000000
 make bench-large
+python3 tools/run_backend_bench.py --output /tmp/pdns-backend-bench
 make profile-pdns
 make evidence
 make soak SOAK_DURATION_HOURS=0.1
