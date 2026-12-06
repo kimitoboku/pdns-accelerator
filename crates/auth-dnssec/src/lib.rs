@@ -8,8 +8,12 @@
 
 use auth_storage::{DnssecMode, MAX_NSEC3_ITERATIONS};
 
+pub mod cache;
 pub mod keys;
 
+pub use cache::{
+    canonical_rrset_digest, CacheError, SignatureCache, SignatureCacheKey, SignatureCacheStats,
+};
 pub use keys::{KeyBundle, KeyError, KeyInfo, ZoneKeySet};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
