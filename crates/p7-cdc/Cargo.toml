@@ -1,0 +1,24 @@
+[package]
+name = "p7-cdc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = []
+# The MySQL snapshot/control-plane reader needs the optional MySQL client tree.
+# Keep it off the default workspace build so the 1.87 MSRV baseline stays valid.
+sql = ["dep:mysql"]
+
+[dependencies]
+auth-storage = { path = "../auth-storage" }
+name-index = { path = "../name-index" }
+domain.workspace = true
+mysql = { version = "28", default-features = false, features = ["default-rust"], optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
