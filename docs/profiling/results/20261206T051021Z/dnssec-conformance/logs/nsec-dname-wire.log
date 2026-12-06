@@ -1,0 +1,12 @@
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 21747
+;; flags: qr aa rd; QUERY: 1, ANSWER: 3, AUTHORITY: 0, ADDITIONAL: 1
+;; WARNING: recursion requested but not available
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags: do; udp: 1232
+;; ANSWER SECTION:
+dname.dnssec.example.	300	IN	DNAME	target.dnssec.example.
+dname.dnssec.example.	300	IN	RRSIG	DNAME 13 3 300 20270105051103 20261206041103 21571 dnssec.example. 5drFLOuKNaWgOW2s9pLKC1iOQ7N/b+8PEoK0WYy1i7UD2xiaM9jfbMzg xq4Sw9+Ypfwy68xI/Bn+RrJgJJUl/A==
+bot.dname.dnssec.example. 300	IN	CNAME	bot.target.dnssec.example.
+

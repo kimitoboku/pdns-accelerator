@@ -1,0 +1,379 @@
+# docker build 2026-12-06T05:10:22Z
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.auth
+#1 transferring dockerfile: 527B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/debian:bookworm-slim
+#2 DONE 1.1s
+
+#3 [internal] load metadata for docker.io/library/rust:1.95-bookworm
+#3 DONE 1.5s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 108B done
+#4 DONE 0.0s
+
+#5 [builder 1/5] FROM docker.io/library/rust:1.95-bookworm@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1
+#5 resolve docker.io/library/rust:1.95-bookworm@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1 0.0s done
+#5 DONE 0.0s
+
+#6 [stage-1 1/3] FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+#6 resolve docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 590.18kB done
+#7 DONE 0.0s
+
+#8 [builder 2/5] WORKDIR /src
+#8 CACHED
+
+#9 [builder 3/5] COPY Cargo.toml Cargo.lock versions.lock ./
+#9 DONE 0.0s
+
+#10 [builder 4/5] COPY crates ./crates
+#10 DONE 0.0s
+
+#11 [builder 5/5] RUN cargo build --locked --release -p auth-server --features sql
+#11 0.148     Updating crates.io index
+#11 1.685  Downloading crates ...
+#11 1.906   Downloaded anstyle v1.0.15
+#11 1.910   Downloaded adler2 v2.0.1
+#11 1.943   Downloaded anstyle-query v1.1.6
+#11 1.964   Downloaded serde_core v1.0.229
+#11 2.017   Downloaded serde_derive v1.0.229
+#11 2.083   Downloaded sha1 v0.10.7
+#11 2.186   Downloaded zerofrom v0.1.8
+#11 2.230   Downloaded stable_deref_trait v1.2.1
+#11 2.268   Downloaded utf8_iter v1.1.0
+#11 2.280   Downloaded cfg-if v1.0.5
+#11 2.281   Downloaded block-buffer v0.10.4
+#11 2.306   Downloaded version_check v0.9.5
+#11 2.341   Downloaded yoke-derive v0.8.4
+#11 2.425   Downloaded utf8parse v0.2.2
+#11 2.693   Downloaded btoi v0.5.0
+#11 2.788   Downloaded darling_macro v0.23.0
+#11 2.870   Downloaded domain-macros v0.13.0
+#11 3.047   Downloaded generic-array v0.14.7
+#11 3.287   Downloaded heck v0.5.0
+#11 3.359   Downloaded cpufeatures v0.2.17
+#11 3.450   Downloaded thread_local v1.1.10
+#11 3.452   Downloaded form_urlencoded v1.2.3
+#11 3.642   Downloaded bufstream v0.1.4
+#11 3.777   Downloaded equivalent v1.0.3
+#11 3.777   Downloaded domain-new v0.13.1
+#11 4.181   Downloaded crypto-common v0.1.7
+#11 4.573   Downloaded is_terminal_polyfill v1.70.2
+#11 4.621   Downloaded zerofrom-derive v0.1.8
+#11 4.753   Downloaded lazy_static v1.5.1
+#11 4.791   Downloaded tokio-macros v2.7.2
+#11 5.015   Downloaded colorchoice v1.0.6
+#11 5.071   Downloaded untrusted v0.9.0
+#11 5.480   Downloaded potential_utf v0.1.6
+#11 5.639   Downloaded secrecy v0.10.3
+#11 5.640   Downloaded saturating v0.1.0
+#11 5.677   Downloaded matchers v0.2.0
+#11 5.724   Downloaded itoa v1.0.19
+#11 5.978   Downloaded proc-macro-crate v3.5.0
+#11 6.142   Downloaded rustversion v1.0.23
+#11 6.287   Downloaded tracing-log v0.2.0
+#11 6.389   Downloaded synstructure v0.14.0
+#11 6.389   Downloaded simd-adler32 v0.3.10
+#11 6.602   Downloaded manyhow-macros v0.11.4
+#11 6.647   Downloaded zerovec-derive v0.11.7
+#11 6.729   Downloaded zmij v1.0.23
+#11 6.747   Downloaded io-enum v1.3.0
+#11 6.770   Downloaded signal-hook-registry v1.4.8
+#11 6.869   Downloaded zeroize v1.9.2
+#11 6.974   Downloaded tinystr v0.8.5
+#11 7.457   Downloaded termcolor v1.4.1
+#11 7.458   Downloaded strsim v0.11.1
+#11 7.501   Downloaded ident_case v1.0.1
+#11 7.535   Downloaded sha2 v0.10.9
+#11 7.540   Downloaded idna_adapter v1.2.2
+#11 8.610   Downloaded toml_datetime v1.1.3+spec-1.1.0
+#11 8.611   Downloaded shlex v2.0.1
+#11 8.725   Downloaded errno v0.3.15
+#11 9.181   Downloaded thiserror v2.0.21
+#11 9.303   Downloaded mysql-common-derive v0.32.2
+#11 9.655   Downloaded autocfg v1.5.1
+#11 9.683   Downloaded smallvec v1.16.6
+#11 9.986   Downloaded writeable v0.6.4
+#11 9.987   Downloaded utf_types v1.0.0
+#11 10.17   Downloaded toml_parser v1.1.7+spec-1.1.0
+#11 10.17   Downloaded thiserror-impl v2.0.21
+#11 10.29   Downloaded derive_utils v0.16.0
+#11 10.29   Downloaded crossbeam-queue v0.3.14
+#11 10.29   Downloaded byteorder v1.5.1
+#11 10.35   Downloaded num-integer v0.1.47
+#11 10.35   Downloaded digest v0.10.7
+#11 10.35   Downloaded clap_lex v1.1.2
+#11 10.71   Downloaded proc-macro-utils v0.10.0
+#11 10.73   Downloaded unicode-ident v1.0.27
+#11 10.83   Downloaded twox-hash v2.1.5
+#11 10.85   Downloaded manyhow v0.11.4
+#11 11.35   Downloaded percent-encoding v2.3.2
+#11 11.35   Downloaded foldhash v0.2.0
+#11 11.46   Downloaded quote v1.0.47
+#11 11.55   Downloaded yoke v0.8.4
+#11 11.80   Downloaded sharded-slab v0.1.7
+#11 11.89   Downloaded nu-ansi-term v0.50.3
+#11 11.96   Downloaded tracing-attributes v0.1.31
+#11 12.02   Downloaded rand_core v0.10.1
+#11 12.03   Downloaded lru v0.18.5
+#11 12.19   Downloaded tracing-core v0.1.36
+#11 12.77   Downloaded socket2 v0.6.5
+#11 13.19   Downloaded anstyle-parse v1.0.1
+#11 13.23   Downloaded toml_edit v0.25.21+spec-1.1.0
+#11 13.23   Downloaded anstream v1.0.1
+#11 13.39   Downloaded octseq v0.6.1
+#11 13.65   Downloaded zerotrie v0.2.5
+#11 13.71   Downloaded uuid v1.29.3
+#11 13.95   Downloaded url v2.5.9
+#11 13.95   Downloaded serde v1.0.229
+#11 14.68   Downloaded getrandom v0.2.17
+#11 14.91   Downloaded clap_derive v4.6.9
+#11 15.12   Downloaded find-msvc-tools v0.1.17
+#11 15.12   Downloaded displaydoc v0.2.7
+#11 15.98   Downloaded typenum v1.20.1
+#11 16.59   Downloaded zerovec v0.11.9
+#11 16.59   Downloaded serde_json v1.0.154
+#11 17.35   Downloaded pem v4.0.0
+#11 17.50   Downloaded pin-project-lite v0.2.19
+#11 17.50   Downloaded litemap v0.8.3
+#11 17.90   Downloaded once_cell v1.21.4
+#11 18.96   Downloaded crossbeam-utils v0.8.23
+#11 19.41   Downloaded chacha20 v0.10.2
+#11 20.06   Downloaded winnow v1.0.5
+#11 20.48   Downloaded icu_provider v2.4.0
+#11 20.48   Downloaded darling v0.23.0
+#11 21.53   Downloaded tracing-subscriber v0.3.23
+#11 22.10   Downloaded num-traits v0.2.19
+#11 22.15   Downloaded bitflags v2.13.2
+#11 22.16   Downloaded clap v4.6.10
+#11 22.20   Downloaded getrandom v0.4.3
+#11 22.20   Downloaded getrandom v0.3.4
+#11 22.25   Downloaded base64 v0.22.1
+#11 22.25   Downloaded icu_locale_core v2.4.0
+#11 22.27   Downloaded darling_core v0.23.0
+#11 22.28   Downloaded syn v3.0.10
+#11 22.29   Downloaded bytes v1.12.2
+#11 22.29   Downloaded syn v2.0.119
+#11 22.30   Downloaded proc-macro2 v1.0.107
+#11 22.33   Downloaded miniz_oxide v0.9.1
+#11 22.35   Downloaded icu_normalizer_data v2.4.0
+#11 22.38   Downloaded log v0.4.35
+#11 22.41   Downloaded crc32fast v1.5.6
+#11 22.53   Downloaded arc-swap v1.9.5
+#11 22.55   Downloaded tracing v0.1.44
+#11 22.58   Downloaded flate2 v1.1.11
+#11 22.61   Downloaded indexmap v2.14.2
+#11 22.61   Downloaded base64 v0.23.1
+#11 22.62   Downloaded rand v0.10.4
+#11 22.62   Downloaded memchr v2.8.3
+#11 22.67   Downloaded mio v1.2.5
+#11 22.70   Downloaded icu_collections v2.4.0
+#11 22.70   Downloaded aho-corasick v1.1.5
+#11 22.73   Downloaded num-bigint v0.4.8
+#11 22.75   Downloaded jiff-core v1.1.0
+#11 22.77   Downloaded mysql v28.0.4
+#11 22.80   Downloaded tokio v1.54.1
+#11 22.84   Downloaded icu_properties v2.4.0
+#11 22.85   Downloaded domain-base v0.13.0
+#11 22.86   Downloaded idna v1.1.0
+#11 22.89   Downloaded cc v1.13.0
+#11 22.90   Downloaded regex v1.13.2
+#11 22.92   Downloaded clap_builder v4.6.10
+#11 22.93   Downloaded hashbrown v0.17.2
+#11 22.94   Downloaded icu_properties_data v2.4.0
+#11 22.97   Downloaded ring v0.17.14
+#11 23.03   Downloaded mysql_common v0.37.3
+#11 23.15   Downloaded regex-syntax v0.8.12
+#11 23.30   Downloaded icu_normalizer v2.4.0
+#11 23.36   Downloaded regex-automata v0.4.19
+#11 23.37   Downloaded jiff v1.1.0
+#11 23.41   Downloaded libc v0.2.191
+#11 23.45   Downloaded domain v0.13.1
+#11 23.52    Compiling proc-macro2 v1.0.107
+#11 23.52    Compiling quote v1.0.47
+#11 23.52    Compiling unicode-ident v1.0.27
+#11 23.52    Compiling libc v0.2.191
+#11 23.52    Compiling cfg-if v1.0.5
+#11 23.52    Compiling stable_deref_trait v1.2.1
+#11 23.52    Compiling autocfg v1.5.1
+#11 23.52    Compiling version_check v0.9.5
+#11 23.52    Compiling serde_core v1.0.229
+#11 23.53    Compiling utf_types v1.0.0
+#11 23.53    Compiling writeable v0.6.4
+#11 23.53    Compiling memchr v2.8.3
+#11 23.55    Compiling typenum v1.20.1
+#11 23.55    Compiling litemap v0.8.3
+#11 23.55    Compiling icu_properties_data v2.4.0
+#11 23.55    Compiling icu_normalizer_data v2.4.0
+#11 23.55    Compiling smallvec v1.16.6
+#11 23.55    Compiling thiserror v2.0.21
+#11 23.55    Compiling ident_case v1.0.1
+#11 23.55    Compiling winnow v1.0.5
+#11 23.56    Compiling serde v1.0.229
+#11 23.57    Compiling equivalent v1.0.3
+#11 23.58    Compiling regex-syntax v0.8.12
+#11 23.60    Compiling hashbrown v0.17.2
+#11 23.61    Compiling strsim v0.11.1
+#11 23.66    Compiling crc32fast v1.5.6
+#11 23.66    Compiling utf8_iter v1.1.0
+#11 23.67    Compiling generic-array v0.14.7
+#11 23.68    Compiling bytes v1.12.2
+#11 23.71    Compiling zmij v1.0.23
+#11 23.73    Compiling shlex v2.0.1
+#11 23.73    Compiling once_cell v1.21.4
+#11 23.73    Compiling heck v0.5.0
+#11 23.74    Compiling find-msvc-tools v0.1.17
+#11 23.74    Compiling num-traits v0.2.19
+#11 23.75    Compiling aho-corasick v1.1.5
+#11 23.80    Compiling toml_datetime v1.1.3+spec-1.1.0
+#11 23.81    Compiling tracing-core v0.1.36
+#11 23.83    Compiling crossbeam-utils v0.8.23
+#11 23.84    Compiling log v0.4.35
+#11 23.85    Compiling cc v1.13.0
+#11 23.87    Compiling simd-adler32 v0.3.10
+#11 23.88    Compiling indexmap v2.14.2
+#11 23.89    Compiling serde_json v1.0.154
+#11 23.90    Compiling adler2 v2.0.1
+#11 23.90    Compiling rustversion v1.0.23
+#11 23.95    Compiling getrandom v0.4.3
+#11 23.95    Compiling rand_core v0.10.1
+#11 23.98    Compiling getrandom v0.3.4
+#11 24.01    Compiling pin-project-lite v0.2.19
+#11 24.04    Compiling toml_parser v1.1.7+spec-1.1.0
+#11 24.06    Compiling miniz_oxide v0.9.1
+#11 24.07    Compiling syn v3.0.10
+#11 24.08    Compiling syn v2.0.119
+#11 24.09    Compiling proc-macro-utils v0.10.0
+#11 24.12    Compiling crypto-common v0.1.7
+#11 24.13    Compiling block-buffer v0.10.4
+#11 24.18    Compiling termcolor v1.4.1
+#11 24.19    Compiling num-integer v0.1.47
+#11 24.19    Compiling mysql_common v0.37.3
+#11 24.20    Compiling itoa v1.0.19
+#11 24.21    Compiling digest v0.10.7
+#11 24.23    Compiling toml_edit v0.25.21+spec-1.1.0
+#11 24.27    Compiling cpufeatures v0.2.17
+#11 24.28    Compiling percent-encoding v2.3.2
+#11 24.30    Compiling errno v0.3.15
+#11 24.32    Compiling num-bigint v0.4.8
+#11 24.33    Compiling sha2 v0.10.9
+#11 24.36    Compiling manyhow-macros v0.11.4
+#11 24.37    Compiling form_urlencoded v1.2.3
+#11 24.38    Compiling sha1 v0.10.7
+#11 24.41    Compiling getrandom v0.2.17
+#11 24.41    Compiling socket2 v0.6.5
+#11 24.42    Compiling btoi v0.5.0
+#11 24.43    Compiling regex-automata v0.4.19
+#11 24.49    Compiling flate2 v1.1.11
+#11 24.50    Compiling chacha20 v0.10.2
+#11 24.52    Compiling proc-macro-crate v3.5.0
+#11 24.54    Compiling bitflags v2.13.2
+#11 24.65    Compiling mysql v28.0.4
+#11 24.66    Compiling foldhash v0.2.0
+#11 24.70    Compiling zeroize v1.9.2
+#11 24.72    Compiling saturating v0.1.0
+#11 24.72    Compiling base64 v0.23.1
+#11 24.73    Compiling uuid v1.29.3
+#11 24.74    Compiling byteorder v1.5.1
+#11 24.76    Compiling untrusted v0.9.0
+#11 24.76    Compiling jiff-core v1.1.0
+#11 24.76    Compiling base64 v0.22.1
+#11 24.79    Compiling arc-swap v1.9.5
+#11 24.79    Compiling secrecy v0.10.3
+#11 24.83    Compiling crossbeam-queue v0.3.14
+#11 24.85    Compiling rand v0.10.4
+#11 24.86    Compiling signal-hook-registry v1.4.8
+#11 24.86    Compiling mio v1.2.5
+#11 24.91    Compiling ring v0.17.14
+#11 24.91    Compiling pem v4.0.0
+#11 24.92    Compiling bufstream v0.1.4
+#11 24.94    Compiling twox-hash v2.1.5
+#11 24.94    Compiling lru v0.18.5
+#11 24.98    Compiling utf8parse v0.2.2
+#11 24.99    Compiling colorchoice v1.0.6
+#11 25.01    Compiling is_terminal_polyfill v1.70.2
+#11 25.03    Compiling anstyle-parse v1.0.1
+#11 25.04    Compiling anstyle v1.0.15
+#11 25.04    Compiling anstyle-query v1.1.6
+#11 25.05    Compiling lazy_static v1.5.1
+#11 25.05    Compiling clap_lex v1.1.2
+#11 25.06    Compiling tracing-log v0.2.0
+#11 25.06    Compiling thread_local v1.1.10
+#11 25.10    Compiling sharded-slab v0.1.7
+#11 25.11    Compiling nu-ansi-term v0.50.3
+#11 25.16    Compiling anstream v1.0.1
+#11 25.21    Compiling jiff v1.1.0
+#11 25.25    Compiling darling_core v0.23.0
+#11 25.25    Compiling manyhow v0.11.4
+#11 25.35    Compiling clap_builder v4.6.10
+#11 25.37    Compiling synstructure v0.14.0
+#11 25.38    Compiling derive_utils v0.16.0
+#11 25.65    Compiling tracing-attributes v0.1.31
+#11 25.72    Compiling zerofrom-derive v0.1.8
+#11 25.72    Compiling yoke-derive v0.8.4
+#11 25.72    Compiling zerovec-derive v0.11.7
+#11 25.73    Compiling displaydoc v0.2.7
+#11 25.73    Compiling serde_derive v1.0.229
+#11 25.73    Compiling thiserror-impl v2.0.21
+#11 25.73    Compiling tokio-macros v2.7.2
+#11 25.73    Compiling io-enum v1.3.0
+#11 25.73    Compiling clap_derive v4.6.9
+#11 26.17    Compiling regex v1.13.2
+#11 26.19    Compiling matchers v0.2.0
+#11 26.32    Compiling tokio v1.54.1
+#11 26.35    Compiling tracing v0.1.44
+#11 26.37    Compiling darling_macro v0.23.0
+#11 26.49    Compiling tracing-subscriber v0.3.23
+#11 26.49    Compiling zerofrom v0.1.8
+#11 26.55    Compiling yoke v0.8.4
+#11 26.66    Compiling zerovec v0.11.9
+#11 26.66    Compiling zerotrie v0.2.5
+#11 26.70    Compiling darling v0.23.0
+#11 26.73    Compiling mysql-common-derive v0.32.2
+#11 26.74    Compiling clap v4.6.10
+#11 26.90    Compiling tinystr v0.8.5
+#11 26.90    Compiling potential_utf v0.1.6
+#11 26.95    Compiling icu_collections v2.4.0
+#11 26.98    Compiling icu_locale_core v2.4.0
+#11 27.15    Compiling octseq v0.6.1
+#11 27.33    Compiling icu_provider v2.4.0
+#11 27.53    Compiling icu_properties v2.4.0
+#11 27.53    Compiling icu_normalizer v2.4.0
+#11 28.02    Compiling idna_adapter v1.2.2
+#11 28.05    Compiling idna v1.1.0
+#11 28.19    Compiling url v2.5.9
+#11 28.82    Compiling domain v0.13.1
+#11 31.51    Compiling auth-storage v0.1.0 (/src/crates/auth-storage)
+#11 31.72    Compiling auth-engine v0.1.0 (/src/crates/auth-engine)
+#11 31.72    Compiling handler-protocol v0.1.0 (/src/crates/handler-protocol)
+#11 31.72    Compiling name-index v0.1.0 (/src/crates/name-index)
+#11 31.80    Compiling auth-transport v0.1.0 (/src/crates/auth-transport)
+#11 31.80    Compiling auth-dnssec v0.1.0 (/src/crates/auth-dnssec)
+#11 31.83    Compiling handler-client v0.1.0 (/src/crates/handler-client)
+#11 33.66    Compiling auth-server v0.1.0 (/src/crates/auth-server)
+#11 38.65     Finished `release` profile [optimized] target(s) in 38.53s
+#11 DONE 39.0s
+
+#12 [stage-1 2/3] RUN apt-get update     && apt-get install -y --no-install-recommends ca-certificates     && rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [stage-1 3/3] COPY --from=builder /src/target/release/auth-server /usr/local/bin/auth-server
+#13 DONE 0.0s
+
+#14 exporting to image
+#14 exporting layers
+#14 exporting layers 0.2s done
+#14 exporting manifest sha256:95828d67852f226fab9032d22daa26cb72723bfd702e752ee538296401b887a8 done
+#14 exporting config sha256:20f46a63108826f3bd3c120044ca041a97666299a4ea9b6c4768259a8ae54bfd done
+#14 exporting attestation manifest sha256:3b37feda1290cdfbf8c6adf2a206e67374966030431c64b5c42a7b71bb6a3369 0.0s done
+#14 exporting manifest list sha256:1b0adaef70773513df4a01c324630ac67ffb676ff40658190dec029cbf6e79d6 done
+#14 naming to docker.io/library/pdns-accelerator-auth:dnssec-conformance-06d3e8a88bda done
+#14 unpacking to docker.io/library/pdns-accelerator-auth:dnssec-conformance-06d3e8a88bda 0.1s done
+#14 DONE 0.3s

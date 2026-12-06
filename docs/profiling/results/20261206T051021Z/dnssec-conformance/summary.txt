@@ -1,0 +1,17 @@
+dnssec-conformance
+timestamp=2026-12-06T05:11:34Z
+git_rev=06d3e8a88bda
+evidence_dir=/home/kimitoboku/.local/share/opencode/worktree/597392/wt-online-conformance/docs/profiling/results/20261206T051021Z/dnssec-conformance
+zone=dnssec.example.
+internal_port=15353
+tools_image=pdns-dnssec-conformance-tools:24.04
+tools_image_id=sha256:ea3a6b912f132f088336b23052c2059c80aa1e1a230358c89775843f70940acf
+auth_image=pdns-accelerator-auth:dnssec-conformance-06d3e8a88bda
+auth_image_id=sha256:1b0adaef70773513df4a01c324630ac67ffb676ff40658190dec029cbf6e79d6
+presigned_pass=78
+presigned_fail=0
+online_pass=38
+online_fail=0
+pass=116
+fail=0
+result=PASS

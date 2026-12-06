@@ -1,0 +1,4 @@
+[1796533882] libunbound[1:0] notice: init module 0: validator
+[1796533882] libunbound[1:0] notice: init module 1: iterator
+[1796533882] libunbound[1:0] info: generate keytag query _ta-de81.dnssec.example. NULL IN
+child.dnssec.example. has DS record 47609 13 2 CC7EE0D5DF9171682B9A76D05216E8DAB0E2ED1199E3AC763EA6C471DB169D44 (secure)

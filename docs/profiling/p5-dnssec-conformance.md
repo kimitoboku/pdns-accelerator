@@ -1,12 +1,16 @@
 # P5 presigned DNSSEC independent-validator conformance
 
 Status: local Docker harness implemented and passing for presigned NSEC and NSEC3
-zones over the memory `--zone-file` backend. Online signing remains unavailable
-in this branch and was not tested. NSEC3 Opt-Out, key rollover, and a production
+zones over the memory `--zone-file` backend. The same harness now also covers
+memory online signing with `--dnssec-key-bundle` (NSEC denial); see
+`docs/profiling/p5-online-conformance.md`. Online signing was not exercised by
+the presigned capture below. NSEC3 Opt-Out, key rollover, and a production
 recursive-resolver matrix are not covered.
 
-Evidence: `docs/profiling/results/20261206T045614Z/dnssec-conformance/`
-(78 PASS / 0 FAIL).
+Evidence (presigned capture): `docs/profiling/results/20261206T045614Z/dnssec-conformance/`
+(78 PASS / 0 FAIL). The combined presigned + online capture is
+`docs/profiling/results/20261206T051021Z/dnssec-conformance/` (116 PASS / 0
+FAIL).
 
 Harness: `tools/dnssec_conformance.sh` (`make dnssec-conformance`).
 
@@ -22,13 +26,15 @@ The harness:
    `dnssec-keygen`/`dnssec-signzone` and one NSEC3 zone with
    `ldns-keygen`/`ldns-signzone`. The NSEC3 fixture uses SHA-1, salt
    `AABBCCDD`, and 0 iterations; it is not Opt-Out.
-4. Starts three disposable `auth-server` containers on a dedicated Docker
-   network: NSEC, NSEC3, and a broken zone that is the signed NSEC zone plus one
-   unsigned `A` record. No host DNS port is published; the containers listen on
-   internal port 15353.
+4. Starts three disposable presigned `auth-server` containers on a dedicated
+   Docker network: NSEC, NSEC3, and a broken zone that is the signed NSEC zone
+   plus one unsigned `A` record. The online section adds a fourth container
+   with an unsigned zone and a key bundle. No host DNS port is published; the
+   containers listen on internal port 15353.
 5. Exports a zone-apex KSK as the trust anchor for BIND `delv`, Unbound
    `unbound-host`, and ldns `drill`.
-6. Runs 78 labeled cases and writes all stdout/stderr to the evidence directory.
+6. Runs 78 labeled presigned cases (plus 38 online cases in the current
+   harness) and writes all stdout/stderr to the evidence directory.
 
 Exact commands:
 
@@ -39,12 +45,16 @@ bash tools/dnssec_conformance.sh
 make dnssec-conformance
 ```
 
-Observed result:
+Observed result for the presigned capture:
 
 ```text
 PASS=78 FAIL=0
 evidence: docs/profiling/results/20261206T045614Z/dnssec-conformance
 ```
+
+The current harness also runs the online section and reports
+`presigned_pass=78 online_pass=38 pass=116 fail=0`; see
+`docs/profiling/p5-online-conformance.md`.
 
 Capture environment: Linux `aarch64`, Docker 29.6.2, auth-server image built from
 commit `807f036c40c2`, BIND 9.18.39, ldns 1.8.3, Unbound 1.19.2, Knot 3.3.4.
@@ -113,7 +123,7 @@ Representative observed answers:
 | Unbound `unbound-host` validation | Verified | `(secure)` verdicts for positive, negative, wildcard, DS, DNAME |
 | ldns `drill -S` signature chase | Verified | Positive, NXDOMAIN, wildcard, DS, insecure DS |
 | Knot `kdig` wire/transport check | Verified as a query tool | Not used as a validator |
-| Online signing | **Unverified / unavailable** | ADR 0010 design only; `OnlineSigning` remains `SERVFAIL` |
+| Online signing (memory, NSEC) | Verified in the online section | See `docs/profiling/p5-online-conformance.md`; handler/SQL online signing remains unverified |
 | NSEC3 Opt-Out | **Unverified** | Fixture signed without `-A`; no Opt-Out proof |
 | NSEC3 iterations > 0 and the 150-iteration bound | **Unverified** | Fixture uses 0 iterations |
 | NSEC3 narrow mode / PowerDNS metadata semantics | **Unverified** | Not exercised |
@@ -147,9 +157,11 @@ Representative observed answers:
   `unbound-host` validate the DNAME and follow the target.
 - **Not a production resolver.** The validators and server run in disposable
   local containers on an internal Docker network. No host DNS port is published.
-- **Not online signing.** The harness only covers `DnssecMode::PreSigned`.
-  `OnlineSigning` is still a hard `SERVFAIL` in this branch and no online-signing
-  claim is made.
+- **This presigned capture is not online signing.** The presigned cases cover
+  `DnssecMode::PreSigned` only. The online section covers the memory
+  `--dnssec-key-bundle` path with NSEC denial; see
+  `docs/profiling/p5-online-conformance.md`. No handler/SQL online-signing claim
+  is made.
 - **NSEC3 Opt-Out is not covered.** The NSEC3 zone has flags 0; no opt-out
   response was produced or validated.
 - **Evidence is fixture-local.** It is a correctness capture from one machine,

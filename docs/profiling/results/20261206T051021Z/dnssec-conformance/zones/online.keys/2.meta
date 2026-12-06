@@ -1,0 +1,5 @@
+active=true
+published=true
+ttl=300
+domain_id=1
+zone=dnssec.example.

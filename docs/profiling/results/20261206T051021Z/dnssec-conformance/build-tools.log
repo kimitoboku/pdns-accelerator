@@ -1,0 +1,30 @@
+# docker build 2026-12-06T05:10:21Z
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 612B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [1/2] FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+#4 resolve docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 done
+#4 DONE 0.0s
+
+#5 [2/2] RUN apt-get update     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends         bind9-utils         bind9-dnsutils         ca-certificates         knot-dnsutils         ldnsutils         unbound-host     && rm -rf /var/lib/apt/lists/*
+#5 CACHED
+
+#6 exporting to image
+#6 exporting layers done
+#6 exporting manifest sha256:5353e4dbbe28dda1ef831b0bbb635db027f8eb79af9b3cccf3b6890454832361 done
+#6 exporting config sha256:c0303c18c5ec9212d8345bceb84ef28a52a332fd548430fa3cbf14293a4b2cca done
+#6 exporting attestation manifest sha256:d7ffdcdc275f7c35096c15eae16b0bee3d82eaaec8029e72682d792b6b8b9368 done
+#6 exporting manifest list sha256:ea3a6b912f132f088336b23052c2059c80aa1e1a230358c89775843f70940acf done
+#6 naming to docker.io/library/pdns-dnssec-conformance-tools:24.04 done
+#6 unpacking to docker.io/library/pdns-dnssec-conformance-tools:24.04 done
+#6 DONE 0.0s

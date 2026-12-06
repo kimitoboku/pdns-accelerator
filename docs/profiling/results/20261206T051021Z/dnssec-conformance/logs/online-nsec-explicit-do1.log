@@ -1,0 +1,11 @@
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 54980
+;; flags: qr aa rd; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
+;; WARNING: recursion requested but not available
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags: do; udp: 1232
+;; ANSWER SECTION:
+www.dnssec.example.	300	IN	NSEC	dnssec.example. A AAAA RRSIG NSEC
+www.dnssec.example.	300	IN	RRSIG	NSEC 13 3 300 20261206061000 20261206050500 36966 dnssec.example. 5oI3rtH+EA2zHZ4HLM22YjP/m2uW4MzL0cxHbsObT8FyEa4c1v4QXfsb Q1i8H1kSDhmhvIpJkeAdOiQI/NKJaw==
+

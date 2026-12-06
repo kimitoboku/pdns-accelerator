@@ -1,0 +1,16 @@
+;; Number of trusted keys: 1
+;; Chasing: missing.dnssec.example. A
+
+
+DNSSEC Trust tree:
+missing.dnssec.example. (A)
+|---Existence is denied by:
+|---mail.dnssec.example. (NSEC ns1.dnssec.example. A RRSIG NSEC )
+|   |---dnssec.example. (DNSKEY keytag: 21571 alg: 13 flags: 256)
+|       |---dnssec.example. (DNSKEY keytag: 23888 alg: 13 flags: 257)
+|---Existence is denied by:
+|---dnssec.example. (NSEC alias.dnssec.example. A NS SOA MX TXT AAAA RRSIG NSEC DNSKEY )
+    |---dnssec.example. (DNSKEY keytag: 21571 alg: 13 flags: 256)
+        |---dnssec.example. (DNSKEY keytag: 23888 alg: 13 flags: 257)
+Existence denied or verifiably insecure
+;; Chase successful

@@ -1,0 +1,4 @@
+[1796533873] libunbound[1:0] notice: init module 0: validator
+[1796533873] libunbound[1:0] notice: init module 1: iterator
+[1796533873] libunbound[1:0] info: generate keytag query _ta-5d50.dnssec.example. NULL IN
+Host missing.dnssec.example. not found: 3(NXDOMAIN). (secure)

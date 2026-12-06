@@ -1,0 +1,4 @@
+[1796533891] libunbound[1:0] notice: init module 0: validator
+[1796533891] libunbound[1:0] notice: init module 1: iterator
+[1796533891] libunbound[1:0] info: generate keytag query _ta-508f.dnssec.example. NULL IN
+www.dnssec.example. has address 192.0.2.10 (secure)
