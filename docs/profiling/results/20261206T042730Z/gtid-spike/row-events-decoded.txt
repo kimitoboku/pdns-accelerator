@@ -1,0 +1,261 @@
+# The proper term is pseudo_replica_mode, but we use this compatibility alias
+# to make the statement usable on server versions 8.0.24 and older.
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=1*/;
+/*!50003 SET @OLD_COMPLETION_TYPE=@@COMPLETION_TYPE,COMPLETION_TYPE=0*/;
+DELIMITER /*!*/;
+# at 4
+#261206  4:28:06 server id 4130  end_log_pos 127 CRC32 0xda60dc62 	Start: binlog v 4, server v 8.4.13 created 261206  4:28:06
+# at 127
+#261206  4:28:06 server id 4130  end_log_pos 198 CRC32 0xf17615c3 	Previous-GTIDs
+# 5a3b6b75-f12d-11f1-a174-a66001aa3c8a:1-33
+# at 198
+#261206  4:28:06 server id 4130  end_log_pos 277 CRC32 0xeab2d4dd 	GTID	last_committed=0	sequence_number=1	rbr_only=yes	original_committed_timestamp=1796531286362963	immediate_commit_timestamp=1796531286362963	transaction_length=960
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286362963 (2026-12-06 04:28:06.362963 UTC)
+# immediate_commit_timestamp=1796531286362963 (2026-12-06 04:28:06.362963 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286362963*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:34'/*!*/;
+# at 277
+#261206  4:28:06 server id 4130  end_log_pos 358 CRC32 0xd51913d6 	Query	thread_id=57	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+SET @@session.pseudo_thread_id=57/*!*/;
+SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=0, @@session.unique_checks=1, @@session.autocommit=1/*!*/;
+SET @@session.sql_mode=1168113696/*!*/;
+SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
+/*!\C latin1 *//*!*/;
+SET @@session.character_set_client=8,@@session.collation_connection=8,@@session.collation_server=255/*!*/;
+SET @@session.lc_time_names=0/*!*/;
+SET @@session.collation_database=DEFAULT/*!*/;
+/*!80011 SET @@session.default_collation_for_utf8mb4=255*//*!*/;
+BEGIN
+/*!*/;
+# at 358
+#261206  4:28:06 server id 4130  end_log_pos 443 CRC32 0x19c0019e 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(INT NOT NULL,
+#         VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT UNSIGNED,
+#         VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 443
+#261206  4:28:06 server id 4130  end_log_pos 506 CRC32 0xce26eba2 	Write_rows: table id 88 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`domains`
+### SET
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 506
+#261206  4:28:06 server id 4130  end_log_pos 591 CRC32 0x1690aa16 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(BIGINT NOT NULL,
+#         INT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         INT,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 591
+#261206  4:28:06 server id 4130  end_log_pos 690 CRC32 0xc5175593 	Write_rows: table id 102 flags: STMT_END_F
+### INSERT INTO `pdns_spike`.`records`
+### SET
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.200' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 690
+#261206  4:28:06 server id 4130  end_log_pos 775 CRC32 0x278ffaca 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(BIGINT NOT NULL,
+#         INT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         INT,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 775
+#261206  4:28:06 server id 4130  end_log_pos 941 CRC32 0xc14741a8 	Update_rows: table id 102 flags: STMT_END_F
+### UPDATE `pdns_spike`.`records`
+### WHERE
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.200' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+### SET
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen2.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.201' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.2neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 941
+#261206  4:28:06 server id 4130  end_log_pos 1026 CRC32 0x1912b52b 	Table_map: `pdns_spike`.`records` mapped to number 102
+# has_generated_invisible_primary_key=0
+# Columns(BIGINT NOT NULL,
+#         INT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(10) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         INT,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_bin,
+#         TINYINT,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 1026
+#261206  4:28:06 server id 4130  end_log_pos 1127 CRC32 0xbb014a6f 	Delete_rows: table id 102 flags: STMT_END_F
+### DELETE FROM `pdns_spike`.`records`
+### WHERE
+###   @1=12 /* LONGINT meta=0 nullable=0 is_null=0 */
+###   @2=99 /* INT meta=0 nullable=1 is_null=0 */
+###   @3='gen2.example' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+###   @4='A' /* VARSTRING(10) meta=10 nullable=1 is_null=0 */
+###   @5='192.0.2.201' /* VARSTRING(64000) meta=64000 nullable=1 is_null=0 */
+###   @6=300 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=0 /* INT meta=0 nullable=1 is_null=0 */
+###   @8=0 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+###   @10=1 /* TINYINT meta=0 nullable=1 is_null=0 */
+###   @11='elpmaxe.2neg' /* VARSTRING(255) meta=255 nullable=1 is_null=0 */
+# at 1127
+#261206  4:28:06 server id 4130  end_log_pos 1158 CRC32 0x47a1bd36 	Xid = 232
+COMMIT/*!*/;
+# at 1158
+#261206  4:28:06 server id 4130  end_log_pos 1237 CRC32 0xa29bb23d 	GTID	last_committed=1	sequence_number=2	rbr_only=yes	original_committed_timestamp=1796531286364189	immediate_commit_timestamp=1796531286364189	transaction_length=381
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286364189 (2026-12-06 04:28:06.364189 UTC)
+# immediate_commit_timestamp=1796531286364189 (2026-12-06 04:28:06.364189 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286364189*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:35'/*!*/;
+# at 1237
+#261206  4:28:06 server id 4130  end_log_pos 1327 CRC32 0x12a2403b 	Query	thread_id=57	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+BEGIN
+/*!*/;
+# at 1327
+#261206  4:28:06 server id 4130  end_log_pos 1412 CRC32 0xca5f38ee 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(INT NOT NULL,
+#         VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT UNSIGNED,
+#         VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 1412
+#261206  4:28:06 server id 4130  end_log_pos 1508 CRC32 0x4af38659 	Update_rows: table id 88 flags: STMT_END_F
+### UPDATE `pdns_spike`.`domains`
+### WHERE
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+### SET
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=1234 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 1508
+#261206  4:28:06 server id 4130  end_log_pos 1539 CRC32 0x68cd8796 	Xid = 237
+COMMIT/*!*/;
+# at 1539
+#261206  4:28:06 server id 4130  end_log_pos 1618 CRC32 0xc1c85dcc 	GTID	last_committed=2	sequence_number=3	rbr_only=yes	original_committed_timestamp=1796531286365107	immediate_commit_timestamp=1796531286365107	transaction_length=343
+/*!50718 SET TRANSACTION ISOLATION LEVEL READ COMMITTED*//*!*/;
+# original_commit_timestamp=1796531286365107 (2026-12-06 04:28:06.365107 UTC)
+# immediate_commit_timestamp=1796531286365107 (2026-12-06 04:28:06.365107 UTC)
+/*!80001 SET @@session.original_commit_timestamp=1796531286365107*//*!*/;
+/*!80014 SET @@session.original_server_version=80413*//*!*/;
+/*!80014 SET @@session.immediate_server_version=80413*//*!*/;
+SET @@SESSION.GTID_NEXT= '5a3b6b75-f12d-11f1-a174-a66001aa3c8a:36'/*!*/;
+# at 1618
+#261206  4:28:06 server id 4130  end_log_pos 1699 CRC32 0x5f77ff58 	Query	thread_id=57	exec_time=0	error_code=0
+SET TIMESTAMP=1796531286/*!*/;
+BEGIN
+/*!*/;
+# at 1699
+#261206  4:28:06 server id 4130  end_log_pos 1784 CRC32 0x81f161e4 	Table_map: `pdns_spike`.`domains` mapped to number 88
+# has_generated_invisible_primary_key=0
+# Columns(INT NOT NULL,
+#         VARCHAR(255) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(128) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT,
+#         VARCHAR(8) NOT NULL CHARSET latin1 COLLATE latin1_swedish_ci,
+#         INT UNSIGNED,
+#         VARCHAR(40) CHARSET utf8mb3 COLLATE utf8mb3_general_ci,
+#         VARCHAR(64000) CHARSET latin1 COLLATE latin1_swedish_ci,
+#         VARCHAR(255) CHARSET latin1 COLLATE latin1_swedish_ci)
+# at 1784
+#261206  4:28:06 server id 4130  end_log_pos 1851 CRC32 0x2914e0f1 	Delete_rows: table id 88 flags: STMT_END_F
+### DELETE FROM `pdns_spike`.`domains`
+### WHERE
+###   @1=99 /* INT meta=0 nullable=0 is_null=0 */
+###   @2='spike.example' /* VARSTRING(255) meta=255 nullable=0 is_null=0 */
+###   @3=NULL /* VARSTRING(128) meta=128 nullable=1 is_null=1 */
+###   @4=NULL /* INT meta=0 nullable=1 is_null=1 */
+###   @5='NATIVE' /* VARSTRING(8) meta=8 nullable=0 is_null=0 */
+###   @6=1234 /* INT meta=0 nullable=1 is_null=0 */
+###   @7=NULL /* VARSTRING(120) meta=120 nullable=1 is_null=1 */
+###   @8=NULL /* VARSTRING(64000) meta=64000 nullable=1 is_null=1 */
+###   @9=NULL /* VARSTRING(255) meta=255 nullable=1 is_null=1 */
+# at 1851
+#261206  4:28:06 server id 4130  end_log_pos 1882 CRC32 0xb2896d2d 	Xid = 238
+COMMIT/*!*/;
+# at 1882
+#261206  4:28:06 server id 4130  end_log_pos 1926 CRC32 0x958447cd 	Rotate to binlog.000005  pos: 4
+SET @@SESSION.GTID_NEXT= 'AUTOMATIC' /* added by mysqlbinlog */ /*!*/;
+DELIMITER ;
+# End of log file
+/*!50003 SET COMPLETION_TYPE=@OLD_COMPLETION_TYPE*/;
+/*!50530 SET @@SESSION.PSEUDO_SLAVE_MODE=0*/;
