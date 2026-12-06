@@ -9,8 +9,14 @@
 use auth_storage::{DnssecMode, MAX_NSEC3_ITERATIONS};
 
 pub mod keys;
+pub mod rollover;
 
 pub use keys::{KeyBundle, KeyError, KeyInfo, ZoneKeySet};
+pub use rollover::{
+    effective_role, plan_rollover, select_dnskey_signer, select_ordinary_signer, should_rebuild,
+    validate_key_set, KeyDefect, KeyRef, KeySetChange, KeyState, RolloverError, RolloverPlan,
+    RolloverPolicy, SignerSelection, SigningRole,
+};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DnssecError {
