@@ -43,11 +43,14 @@ pre-release and does not yet have production support.
   and handler/SQL, NSEC3 proofs, referrals, missing keys, and signing errors stay
   fail-closed.
 - Independent-validator DNSSEC conformance harness for presigned NSEC/NSEC3
-  zones (`tools/dnssec_conformance.sh`, 78 cases) with BIND `delv`, Unbound,
-  ldns `drill`, and Knot `kdig`.
+  zones (`tools/dnssec_conformance.sh`) plus 38 memory NSEC online-signing
+  cases, with BIND `delv`, Unbound, ldns `drill`, and Knot `kdig` (116 total).
 - `p7-cdc` control plane: GTID-set parsing/containment, schema fingerprint,
   GTID-anchored consistent snapshot, ordered idempotent CDC applier, and an
   atomic publication gate, with MySQL 8.4.13 integration tests.
+- One-shot MySQL binlog transport in `p7-cdc` (feature `binlog`) using external
+  `mysqlbinlog` raw files plus `mysql_common` decoding, with GTID/gap/DDL
+  handling and a disposable MySQL 8.4.13 integration test.
 - MySQL 8.4.13 GTID/binlog spike with a reproducer, raw evidence, and verified
   API/privilege/event/retention behavior under
   `docs/profiling/p7-mysql-gtid-spike.md`.
@@ -64,7 +67,8 @@ pre-release and does not yet have production support.
 - Handler/SQL online signing, NSEC3 online proofs, and automatic rollover
   rebuilds.
 - MySQL binlog transport, live CDC serving, automatic P7 publication barriers,
-  signed proof indexes, and handler 0-RPC.
+  signed proof indexes, and handler 0-RPC. The one-shot transport exists, but
+  continuous tailing and serving publication do not.
 - NSEC3 Opt-Out, full recursive referral conformance, and non-ECDSA online
   signing algorithms.
 - 10M-record measurements, PowerDNS call-graph profiling, full-mysqld

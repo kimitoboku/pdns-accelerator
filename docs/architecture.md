@@ -211,10 +211,10 @@ Signed zones return `IndexLookup::Unavailable`; they fall back to the
 authoritative backend until a DNSSEC proof index exists. The current server only
 builds the snapshot from memory storage. A control-plane crate `p7-cdc` now
 provides a GTID-anchored consistent snapshot over the SQL schema, a schema
-fingerprint, an ordered idempotent CDC applier, and a publication gate. The
-server does not consume it yet, and the MySQL binlog transport, publication
-barrier, external-writer detection, signed proof index, and handler 0-RPC path
-are not implemented.
+fingerprint, an ordered idempotent CDC applier, a publication gate, and a
+one-shot `mysqlbinlog`/`mysql_common` transport. The server does not consume it
+yet, and continuous tailing, a publication barrier, external-writer detection, a
+signed proof index, and the handler 0-RPC path are not implemented.
 
 ADR 0011 defines the control-plane contract (GTID-anchored consistent snapshot,
 ordered idempotent ROW/FULL replay, schema-fingerprint invalidation, and opt-in

@@ -54,11 +54,12 @@ Not implemented or intentionally limited:
   otherwise a safe `records.domain_id` fallback scan remains.
 - P7 Name Index is a memory-only full-build snapshot with explicit generation
   publication. The `p7-cdc` control plane implements a GTID-anchored SQL
-  snapshot, schema fingerprint, ordered idempotent applier, and publication
-  gate, but it is not wired into serving and has no binlog transport. There is
-  no automatic publication barrier, external-writer detection, signed proof
-  index, or handler 0-RPC path. ADR 0011 defines the contract; the MySQL 8.4.13
-  API/privilege/event/retention behavior has been verified by a spike.
+  snapshot, schema fingerprint, ordered idempotent applier, publication gate,
+  and a one-shot `mysqlbinlog`/`mysql_common` transport. Continuous tailing,
+  serving wiring, automatic publication barriers, external-writer detection,
+  signed proof indexes, and handler 0-RPC are not implemented. ADR 0011 defines
+  the contract; the MySQL 8.4.13 API/privilege/event/retention behavior has been
+  verified by a spike.
 - Signed zones are `Unavailable` to the Name Index and fall back to the
   authoritative backend.
 - No general query cache exists.

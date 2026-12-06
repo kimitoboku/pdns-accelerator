@@ -32,6 +32,10 @@ Implemented and locally verified:
 - P7 MySQL 8.4.13 GTID/binlog spike: API names, privileges, ROW/FULL event
   shapes, generated-column behavior, DDL events, and retention failure modes
   verified in `docs/profiling/p7-mysql-gtid-spike.md`.
+- P7 CDC control plane and one-shot transport: GTID set, schema fingerprint,
+  consistent snapshot, ordered idempotent applier, publication gate, and
+  `mysqlbinlog`/`mysql_common` batch transport with MySQL 8.4.13 integration
+  tests. Continuous tailing and serving publication are not wired.
 - 5-repetition 1M-record evidence, quick matrix, SQL statement baseline,
   C++ golden/ASan, handler fault suite, fuzz harness/seed corpus, local
   CI-equivalent check.
@@ -101,6 +105,10 @@ require the legal/license gate to pass before any binary or source release.
       and ldns drill). Local evidence and the rerun harness are in
       `docs/profiling/p5-dnssec-conformance.md` and
       `tools/dnssec_conformance.sh`.
+- [x] Run independent-validator conformance for the memory NSEC online-signing
+      slice (`--dnssec-key-bundle`), including DO=0/1, DNSKEY/RRSIG/NSEC,
+      NODATA/ENT/NXDOMAIN/wildcard/DNAME, and fail-closed controls. See
+      `docs/profiling/p5-online-conformance.md` (38 online cases; 116 total).
 - [ ] Repeat the validator matrix with a Knot validating resolver and a
       recursive resolver that follows referrals end-to-end. The current BIND
       `delv` and Unbound runs are forwarder-style and the referral response is
@@ -114,6 +122,8 @@ require the legal/license gate to pass before any binary or source release.
       restart.
 - [ ] Measure signing/hash latency and cache hit/eviction without labels that
       contain QNAME/source data.
+- [ ] Add independent-validator coverage for handler/SQL online signing once
+      those paths exist.
 
 ## M1: P7 completion
 
@@ -138,9 +148,12 @@ require the legal/license gate to pass before any binary or source release.
       before implementation.
 - [x] Verify the MySQL 8.4.13 GTID/binlog APIs, privileges, event shapes, and
       retention behavior; see `docs/profiling/p7-mysql-gtid-spike.md`.
-- [ ] Implement gap-free handoff from full build to CDC. Snapshot/applier/
-      publication gate exist in `p7-cdc`; binlog transport and a live handoff are
-      missing.
+- [x] Implement the one-shot MySQL binlog transport (`mysqlbinlog` raw files +
+      `mysql_common` parser) with GTID/transaction/DDL/gap decoding and an
+      integration test.
+- [ ] Implement gap-free handoff from full build to CDC, including continuous
+      tailing and serving publication. Snapshot/applier/publication gate and
+      one-shot transport exist in `p7-cdc`; they are not wired into the server.
 - [x] Implement the atomic publication gate: GTID coverage, schema fingerprint,
       source/P0 match, and a strictly newer generation before the swap.
 - [ ] Require writer quiescence or an external barrier when immediate consistency

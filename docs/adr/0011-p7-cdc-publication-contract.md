@@ -31,6 +31,11 @@ The deployment model must be assumed:
 - The CDC reader is a separate control-plane component from the serving path.
   It may initially run in the `auth-server` process behind an explicit feature,
   but it owns its own MySQL connection and never serves a query.
+- A one-shot catch-up transport is implemented in `p7-cdc` (`binlog` feature):
+  it invokes external `mysqlbinlog --read-from-remote-server --raw` and parses
+  the raw files with `mysql_common::binlog::EventStreamReader`. Continuous
+  `--stop-never` tailing, serving publication wiring, and an external barrier
+  remain open.
 - No PowerDNS table or schema is extended or modified. Publication metadata is
   kept with the in-memory generation, not in a new SQL table.
 
@@ -211,8 +216,10 @@ marked invalid and serving falls back.
   generation publication, and memory/backpressure limits.
 
 API/privilege/event-shape facts are already covered by
-`docs/profiling/p7-mysql-gtid-spike.md`; the remaining integration tests above
-are not.
+`docs/profiling/p7-mysql-gtid-spike.md`; the one-shot transport is covered by
+`crates/p7-cdc/tests/binlog_mysql.rs` and `tools/test-binlog.sh`. The remaining
+integration tests above (continuous tailing, serving publication, barriers,
+freshness) are not.
 
 ## Consequences
 

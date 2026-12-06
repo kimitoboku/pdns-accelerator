@@ -18,6 +18,9 @@ DNSSEC conformance capture over the memory `--zone-file` backend, not a
 performance or production-resolver capture. See
 `docs/profiling/p5-dnssec-conformance.md`.
 
+`20261206T051021Z/dnssec-conformance/` adds the memory online-signing cases
+(`--dnssec-key-bundle`, NSEC denial). See `docs/profiling/p5-online-conformance.md`.
+
 ## What this is (and is not)
 
 The data is **fixture-local smoke and large-zone evidence** gathered against the

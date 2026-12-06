@@ -40,6 +40,9 @@ jobs:
       - name: Clippy (P7 CDC SQL feature)
         run: cargo clippy --locked -p p7-cdc --features sql --all-targets -- -D warnings
 
+      - name: Clippy (P7 CDC binlog feature)
+        run: cargo clippy --locked -p p7-cdc --features binlog --all-targets -- -D warnings
+
       - name: Fuzz harness check
         run: |
           cargo fmt --manifest-path fuzz/Cargo.toml -- --check
@@ -90,6 +93,11 @@ jobs:
           RUSTUP_TOOLCHAIN: "1.89.0"
         run: cargo check --locked -p p7-cdc --features sql --all-targets
 
+      - name: Check P7 CDC binlog feature (1.89)
+        env:
+          RUSTUP_TOOLCHAIN: "1.89.0"
+        run: cargo check --locked -p p7-cdc --features binlog --all-targets
+
   sql-differential:
     name: SQL differential
     runs-on: ubuntu-latest
@@ -127,6 +135,33 @@ jobs:
         env:
           TEST_MYSQL_URL: mysql://root:test@127.0.0.1:3306/pdns_test
         run: cargo test --locked -p p7-cdc --features sql -- --nocapture
+
+  p7-binlog:
+    name: P7 binlog transport
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run disposable MySQL binlog integration
+        run: bash tools/test-binlog.sh
+
+  dnssec-conformance:
+    name: DNSSEC conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run independent-validator harness
+        run: bash tools/dnssec_conformance.sh
 
   cpp-golden:
     name: C++ golden and sanitizers

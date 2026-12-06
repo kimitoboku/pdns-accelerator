@@ -55,13 +55,15 @@ by guessing.
   and rollover policy exist as library modules. A memory-only online-signing
   slice is now wired behind `auth-server --dnssec-key-bundle`: matching zones
   are marked `OnlineSigning`, signed with NSEC denial, and served through the
-  shared signature cache. Handler/SQL online signing, NSEC3 online proofs,
-  rollover rebuild automation, and independent resolver conformance remain
-  open.
+  shared signature cache. The memory NSEC slice is covered by the
+  independent-validator harness (`tools/dnssec_conformance.sh`,
+  `docs/profiling/p5-online-conformance.md`). Handler/SQL online signing, NSEC3
+  online proofs, rollover rebuild automation, NSEC3 Opt-Out, and non-13
+  algorithms remain open.
 - P7 Name Index core is implemented under ADR 0009: a full-build immutable
   snapshot, reversed-label exact/ENT/cut/DNAME/wildcard lookup, explicit
   generation publication, and `IndexedStorage` fallback policies. Signed zones
-  return `Unavailable`; MySQL CDC/GTID handoff, automatic publication barriers,
+  return `Unavailable`; continuous CDC tailing, automatic publication barriers,
   signed proof indexes, and a handler 0-RPC path are not implemented. ADR 0011
   defines the GTID-anchored CDC/publication contract and explicitly defers
   0-RPC; the MySQL 8.4.13 API/privilege/event/retention behavior is verified in
@@ -101,13 +103,18 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+cargo clippy -p p7-cdc --features sql --all-targets -- -D warnings
+cargo clippy -p p7-cdc --features binlog --all-targets -- -D warnings
 make deny
 ```
 
 `make check` runs the default fmt/clippy/test plus SQL-feature clippy, but not
 the SQL differential (it needs MySQL). `make ci-check` additionally runs
 `cargo-deny` (install it first) and the fuzz/compose checks; `make secret-scan`
-needs `gitleaks`. `make test-handler` builds the adapter
+needs `gitleaks`. `tools/test-binlog.sh` runs the disposable MySQL 8.4.13
+binlog-transport integration; `make dnssec-conformance` runs the
+independent-validator harness (presigned + memory online signing).
+`make test-handler` builds the adapter
 image and runs the C++ golden/ASan tests, live memory differential, fault suite,
 and P4
 suffix-index/metric check. `make bench` runs the local DNS load generator against the
@@ -372,14 +379,15 @@ checks.
   72h soak. A fuzz harness/seed corpus and CI workflow exist, but CI has not run
   on GitHub yet.
 - P5 presigned DNSSEC is implemented, and a memory-only online-signing slice is
-  wired behind `auth-server --dnssec-key-bundle` (NSEC denial, bounded cache).
-  Handler/SQL online signing, NSEC3 online proofs, automatic rollover rebuilds,
-  independent validating-resolver conformance, and NSEC3 Opt-Out fixtures remain
-  open.
+  wired behind `auth-server --dnssec-key-bundle` (NSEC denial, bounded cache)
+  with 38 independent-validator online cases. Handler/SQL online signing, NSEC3
+  online proofs, automatic rollover rebuilds, NSEC3 Opt-Out, and non-13
+  algorithms remain open.
 - P7 Name Index core is implemented (full-build snapshot, generation publish,
-  memory-only server flag). MySQL CDC/GTID handoff, publication barriers,
-  external-writer detection, signed-zone proof indexes, handler 0-RPC, and
-  production stale-snapshot guarantees remain open.
+  memory-only server flag). `p7-cdc` adds the control-plane snapshot/GTID/
+  applier/publication gate and a one-shot binlog transport. Continuous tailing,
+  publication barriers, external-writer detection, signed-zone proof indexes,
+  handler 0-RPC, and production stale-snapshot guarantees remain open.
 - The SQL backend is reference/test only and must not become a production
   fallback or bypass the handler path.
 - CNAME/DNAME are not chased in-server.

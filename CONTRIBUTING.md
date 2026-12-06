@@ -35,6 +35,8 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo clippy -p auth-storage --features sql --all-targets -- -D warnings
+cargo clippy -p p7-cdc --features sql --all-targets -- -D warnings
+cargo clippy -p p7-cdc --features binlog --all-targets -- -D warnings
 make deny
 make ci-check
 ```
@@ -42,13 +44,21 @@ make ci-check
 `make ci-check` includes the dependency-license audit; install `cargo-deny`
 first. `make secret-scan` requires `gitleaks` and is also run in CI.
 
-For SQL/handler changes, also run the relevant live suite:
+For SQL/handler/P7 changes, also run the relevant live suite:
 
 ```sh
 make test-sql
 make test-sql-legacy
 make test-handler
+TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3306/pdns_test \
+  cargo test -p p7-cdc --features sql -- --nocapture
+tools/test-binlog.sh
+make dnssec-conformance
 ```
+
+`tools/test-binlog.sh` uses disposable MySQL 8.4.13 containers and does not
+touch the compose volumes. `make dnssec-conformance` runs the presigned and
+memory online-signing validator harness in Docker.
 
 `PDNS_FALLBACK_TEST_CONFIRM=1 make test-handler-fallback` is destructive to the
 disposable handler DB. `make soak-1h`, `make fuzz-10m`, and the 72h soak are

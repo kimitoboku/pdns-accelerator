@@ -50,8 +50,8 @@ Current implementation architecture: `docs/architecture.md`
 | P4 reverse-name index | Implemented (optional migration) | `records.name_reversed` + `domain_id_name_reversed`; removes descendant scan when applied; ADR 0007 |
 | PowerDNS SQL baseline | Harness implemented | `tools/mysql_baseline.sh` and `make profile-pdns`; SQL statement counts, not a call graph; see `docs/profiling/p4-powerdns-baseline.md` |
 | PowerDNS call-graph baseline | Not complete | compose provides PowerDNS 5.0.10; no call-graph/source-counter profile |
-| DNSSEC | Presigned + memory online signing implemented | Presigned RRSIG/NSEC/NSEC3 for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; `--dnssec-key-bundle` online-signs a memory zone with NSEC denial, a bounded signature cache, and fail-closed handling for handler/SQL, NSEC3, referrals, missing keys, and signing errors; ADR 0008 and ADR 0010 |
-| Name Index / CDC | Core + control plane; binlog transport deferred | memory full-build snapshot/publication; `p7-cdc` adds GTID-anchored SQL snapshot, schema fingerprint, idempotent applier, and publication gate; MySQL 8.4.13 APIs/events verified, but binlog transport, serving wiring, barriers, and handler 0-RPC are not implemented; ADR 0009 and ADR 0011 |
+| DNSSEC | Presigned + memory online signing implemented | Presigned RRSIG/NSEC/NSEC3 for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; `--dnssec-key-bundle` online-signs a memory zone with NSEC denial, a bounded signature cache, and fail-closed handling for handler/SQL, NSEC3, referrals, missing keys, and signing errors; independent-validator harness covers presigned NSEC/NSEC3 plus the memory NSEC online slice; ADR 0008 and ADR 0010 |
+| Name Index / CDC | Core + control plane + one-shot binlog | memory full-build snapshot/publication; `p7-cdc` adds GTID-anchored SQL snapshot, schema fingerprint, idempotent applier, publication gate, and a one-shot `mysqlbinlog`/`mysql_common` transport; continuous tailing, serving wiring, barriers, and handler 0-RPC remain open; ADR 0009 and ADR 0011 |
 | Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
 | Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
 | Benchmarks / 72h soak | Harness + 5-rep 1M smoke | 1M 5-rep and quick-matrix evidence exist; 10M, production baseline, and 72h soak are deferred |
@@ -124,12 +124,13 @@ Current implementation architecture: `docs/architecture.md`
   signed zones; there is no dedicated proof index yet (P7).
 - P7 provides a full-build immutable snapshot and explicit publication API.
   `p7-cdc` adds the GTID-anchored SQL snapshot, schema fingerprint, ordered
-  idempotent applier, and publication gate. The MySQL binlog transport,
-  automatic publication barrier, external writer detection, serving wiring, and
-  handler 0-RPC path are not implemented. ADR 0011 defines the contract and
-  explicitly defers 0-RPC. The MySQL 8.4.13 API, privilege, event, and retention
-  behavior has been verified by a spike. Signed zones return `Unavailable` and
-  fall back to the authoritative backend. No general query cache exists.
+  idempotent applier, publication gate, and a one-shot `mysqlbinlog`/
+  `mysql_common` transport. Continuous tailing, automatic publication barrier,
+  external writer detection, serving wiring, and handler 0-RPC are not
+  implemented. ADR 0011 defines the contract and explicitly defers 0-RPC. The
+  MySQL 8.4.13 API, privilege, event, and retention behavior has been verified
+  by a spike. Signed zones return `Unavailable` and fall back to the
+  authoritative backend. No general query cache exists.
 - CNAME/DNAME chains are not chased inside the server. Alias RRsets are returned.
 - `ANY` currently returns all RRsets at the name. RFC 8482 minimal-answer policy
   is still an open decision.
@@ -329,18 +330,32 @@ The handler suite builds the MySQL 8.4.13 plugin and runs:
 make test-handler
 ```
 
-The P5 presigned DNSSEC conformance harness generates real NSEC and NSEC3
-zones, serves them from the memory `--zone-file` backend in disposable
-containers, and validates them with BIND `delv`, Unbound `unbound-host`, and ldns
-`drill`. It also checks a deliberately unsigned record in a signed zone returns
-`SERVFAIL`. It is local Docker evidence, not a production-resolver claim:
+The P5 DNSSEC conformance harness generates real NSEC and NSEC3 zones, serves
+them from the memory `--zone-file` backend in disposable containers, and
+validates them with BIND `delv`, Unbound `unbound-host`, ldns `drill`, and Knot
+`kdig`. It also runs 38 online-signing cases against
+`--dnssec-key-bundle` and checks that missing/unready keys and a deliberately
+unsigned record in a signed zone fail closed. It is local Docker evidence, not a
+production-resolver claim:
 
 ```sh
 make dnssec-conformance
 ```
 
-See `docs/profiling/p5-dnssec-conformance.md` for the verified/unverified table
-and `docs/profiling/results/<timestamp>/dnssec-conformance/` for raw logs.
+See `docs/profiling/p5-dnssec-conformance.md` and
+`docs/profiling/p5-online-conformance.md` for the verified/unverified tables and
+`docs/profiling/results/<timestamp>/dnssec-conformance/` for raw logs.
+
+P7 CDC control-plane and binlog transport checks:
+
+```sh
+TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3306/pdns_test \
+  cargo test -p p7-cdc --features sql -- --nocapture
+tools/test-binlog.sh
+```
+
+The binlog transport is one-shot catch-up (`mysqlbinlog` + `mysql_common`), not
+continuous tailing; serving publication and handler 0-RPC remain open.
 
 The ADR 0007 fallback can be checked without replaying the whole suite. This
 drops `name_reversed`/`domain_id_name_reversed` from the disposable handler DB,
@@ -384,18 +399,18 @@ depth, DO=0/1, qname distributions, NXDOMAIN ratios, concurrency, and rate.
 `make fuzz-check` compiles the fuzz targets; `make fuzz` needs cargo-fuzz and
 nightly.
 
-The default workspace has 68 Rust unit/integration tests; the `sql` feature
-adds candidate-zone, reverse-name, DNSSEC differential, and legacy-fallback cases. The
-SQL differential test is skipped unless `TEST_MYSQL_URL` is set. A manual `dig` smoke test over
-UDP and TCP has been performed; the SQL differential and the handler/end-to-end
-differential have been run against MySQL 8.4.
+The default workspace has 175 Rust unit/integration tests; the `sql` feature
+adds candidate-zone, reverse-name, DNSSEC differential, legacy-fallback, and P7
+CDC snapshot cases. The SQL differential and P7 CDC MySQL tests are skipped
+unless `TEST_MYSQL_URL` is set. The binlog transport has a separate disposable
+MySQL integration script (`tools/test-binlog.sh`).
 
 ## Pinned inputs
 
 See `versions.lock`.
 
 - Rust 1.95.0 for this workspace; MSRV 1.87
-- `domain` 0.13.1 with `zonefile`
+- `domain` 0.13.1 with `zonefile`, `ring`, and `unstable-sign`
 - MySQL 8.4.13: official `mysql:8.4.13` image, pinned source tarball and
   SHA-256 in `versions.lock`; dynamic handler plugin build/load verified
 - Handler runtime: `pdns-mysql-handler:8.4.13` built from that source, with the
