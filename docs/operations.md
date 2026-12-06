@@ -9,6 +9,7 @@ failover guarantee, or supported upgrade path. See `docs/limitations.md`.
 |---|---|---|---|
 | Memory demo | `cargo run -p auth-server` | Built-in `example.com.` fixture | Protocol/engine smoke |
 | Zonefile | `cargo run -p auth-server -- --zone-file ./example.zone --origin example.com. --zone-id 1` | One memory zone | Fixture experiments |
+| Online signing | `cargo run -p auth-server -- --zone-file ./example.zone --dnssec-key-bundle /path/to/keys` | Memory zone + ADR 0010 signing context | Memory-only NSEC online-signing evaluation |
 | Name Index | `cargo run -p auth-server -- --name-index` | Memory zone + P7 snapshot | P7 evaluation only |
 | Handler | `cargo run -p auth-server -- --handler-socket /run/pdns/handler.sock` | C++ MySQL plugin over UDS | P3/P4/P5 comparison |
 | SQL reference | `cargo run -p auth-server --features sql -- --mysql-url mysql://...` | Rust MySQL client | Comparison/testing only |
@@ -30,6 +31,7 @@ CLI flags have environment equivalents:
 | `--handler-socket` | `AUTH_HANDLER_SOCKET` | none |
 | `--mysql-url` | `AUTH_MYSQL_URL` | none |
 | `--name-index` | `AUTH_NAME_INDEX` | false |
+| `--dnssec-key-bundle` | `AUTH_DNSSEC_KEY_BUNDLE` | none |
 
 The handler adapter uses `PDNS_HANDLER_SOCKET`, `PDNS_HANDLER_DB`, and
 `PDNS_HANDLER_STATS_INTERVAL`. The compose stack is documented in
@@ -45,6 +47,22 @@ dig @127.0.0.1 -p 5353 www.example.com A
 dig @127.0.0.1 -p 5353 missing.example.com A
 dig +tcp @127.0.0.1 -p 5353 www.example.com A
 ```
+
+For online signing:
+
+```sh
+cargo run -p auth-server -- \
+  --listen 127.0.0.1:5353 \
+  --zone-file ./example.zone \
+  --dnssec-key-bundle /path/to/online-keys
+
+dig +dnssec @127.0.0.1 -p 5353 www.example.com A
+dig +dnssec @127.0.0.1 -p 5353 example.com DNSKEY
+dig +dnssec @127.0.0.1 -p 5353 missing.example.com A
+```
+
+The zonefile must be unsigned. `--dnssec-key-bundle` is rejected with the
+handler, SQL, and name-index modes.
 
 For the handler path:
 
@@ -70,7 +88,9 @@ Do not expose the compose ports to an untrusted network.
 
 - Backend/storage failure becomes `SERVFAIL`, never `NXDOMAIN`.
 - A signed zone without required signatures/proofs becomes `SERVFAIL`.
-- `OnlineSigning` zones are refused until online signing is implemented.
+- Memory online signing returns `SERVFAIL` for missing keys, NSEC3 online proof
+  cases, strict referral proofs, or any signing error. `OnlineSigning` without
+  a ready key context is never served unsigned.
 - The handler client discards a connection after a timeout, partial frame, or
   protocol error; it does not reuse unknown framing state.
 

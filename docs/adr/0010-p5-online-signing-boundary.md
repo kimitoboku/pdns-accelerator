@@ -1,7 +1,9 @@
 # ADR 0010: P5 online-signing key boundary and signing model
 
-Status: Accepted (design; implementation pending). `OnlineSigning` remains
-`SERVFAIL` until the slices in this ADR exist.
+Status: Accepted (design; memory-serving slice implemented). Online signing is
+available only through `auth-server --dnssec-key-bundle` on the memory backend
+and is NSEC-only; handler/SQL signing, NSEC3 online proofs, and automatic
+rollover rebuilds remain gated.
 
 ## Context
 
@@ -168,13 +170,35 @@ alone; it needs zone-wide ordering or hashing.
 
 1. Enable `unstable-sign`/`unstable-crypto-sign` for `domain`, update
    `versions.lock` and `deny.toml`, and add the key-bundle parser with no
-   serving change.
+   serving change. **Done.**
 2. Build `SigningContext` from the memory zone snapshot and serve online zones
-   in memory mode only; add the signer and cache.
+   in memory mode only; add the signer and cache. **Done for NSEC denial behind
+   `--dnssec-key-bundle`; handler/SQL zones and NSEC3 proofs remain out of
+   scope.**
 3. Wire the P7 full-build source so handler/SQL-backed zones can build a
-   signing context.
+   signing context. **Open.**
 4. Add resolver conformance, NSEC3 Opt-Out fixtures, and operator rollover
-   documentation.
+   documentation. **Open.**
+
+### Memory-serving slice notes
+
+- `auth-server --dnssec-key-bundle <dir>` loads one `KeyBundle`, builds a
+  `SigningContext` for the loaded memory-zone apex, and marks that zone
+  `OnlineSigning`.
+- `SigningService` wraps `auth-engine`'s unsigned plan into a `PreSigned`-shaped
+  fact set, so DO=0/1 stripping and section policy stay in the pure engine.
+- The shared cache is bounded by entry count and signature bytes. Signing time
+  is quantized so cache keys are stable inside a bucket; key-set replacement
+  clears the cache.
+- Denial proofs are NSEC only. NSEC3 is not configured by this slice, and a
+  bare owner-name set cannot build an NSEC3 Opt-Out chain.
+- Delegation referrals are explicitly unsupported and remain `SERVFAIL`; DS
+  presence/absence at a cut uses the ordinary signed-answer or NODATA path.
+- Explicit DNSKEY, RRSIG, and NSEC queries at existing non-ENT names are
+  synthesized and signed. An explicit NSEC query at an empty non-terminal is
+  an explicit `SERVFAIL` because the unsigned engine has no answer RRset there.
+- An unsigned zonefile is required. A zonefile with existing DNSKEY/RRSIG/
+  NSEC/NSEC3 material is rejected at startup.
 
 ## Consequences
 

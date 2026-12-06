@@ -80,9 +80,13 @@ dependencies = [
 name = "auth-dnssec"
 version = "0.1.0"
 dependencies = [
+ "auth-engine",
  "auth-storage",
+ "auth-transport",
  "domain",
  "thiserror",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -99,6 +103,7 @@ dependencies = [
 name = "auth-server"
 version = "0.1.0"
 dependencies = [
+ "auth-dnssec",
  "auth-storage",
  "auth-transport",
  "clap",

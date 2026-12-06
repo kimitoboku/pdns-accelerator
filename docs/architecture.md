@@ -55,7 +55,7 @@ comparison; they are not in the accelerator's serving data path.
 
 | Mode | Selected by | Storage | Intended use |
 |---|---|---|---|
-| Memory | default, or `--zone-file` | `MemoryStorage` | Local development and engine tests |
+| Memory | default, or `--zone-file` | `MemoryStorage` | Local development and engine tests; optional `--dnssec-key-bundle` online signing |
 | Indexed memory | `--name-index` | `IndexedStorage<MemoryStorage>` | P7 full-build snapshot smoke path |
 | SQL reference | `--mysql-url` with `sql` feature | `SqlStorage` | Differential tests and benchmarks |
 | Handler | `--handler-socket` | `HandlerStorage` | MySQL-backed P3/P4/P5 path |
@@ -82,6 +82,9 @@ arguments, selects a backend, wraps it in `Arc`, and starts UDP and TCP
 listeners. It logs the selected source but not query names. TCP can be disabled
 with `--disable-tcp`. The process exits when a listener exits or Ctrl-C is
 received; there is no separate readiness endpoint or graceful drain protocol.
+`--dnssec-key-bundle <dir>` is memory-backend only: it loads an ADR 0010 key
+bundle, marks the loaded zone `OnlineSigning`, and wraps memory storage in the
+online-signing service. It is rejected with handler, SQL, and name-index modes.
 
 ### 4.2 `auth-transport`
 
@@ -123,8 +126,9 @@ The current resolution policy is:
 - negative TTL uses `min(SOA TTL, SOA.MINIMUM)`;
 - CNAME/DNAME chains are returned, not chased in-server;
 - `ANY` returns all available RRsets and is not RFC 8482-minimised;
-- `OnlineSigning` -> `SERVFAIL`;
-- `PreSigned` -> attach required RRSIG/proofs or `SERVFAIL`.
+- `OnlineSigning` -> `SERVFAIL` unless a completed online-signing service has
+  converted the facts to signed `PreSigned` facts; `PreSigned` -> attach required
+  RRSIG/proofs or `SERVFAIL`.
 
 ### 4.4 `auth-storage`
 
@@ -147,18 +151,19 @@ PowerDNS `content`/`prio` conversion used by the SQL adapter.
 
 ### 4.5 `auth-dnssec`
 
-`crates/auth-dnssec` is a small readiness/policy crate. It exposes the supported
-DNSSEC-mode check and the NSEC3 iteration limit. It is not wired into the
-current server path; the serving enforcement is in `auth-storage` and
-`auth-engine`. Online signing is not implemented.
+`crates/auth-dnssec` owns DNSSEC readiness policy, the online-signing key
+loader, `SigningContext`, `Signer`, bounded signature cache, rollover policy,
+and the memory-serving integration. `service::SigningService` builds one context
+per online zone from the memory snapshot, signs positive and NSEC-negative
+answers through the shared cache, and returns a `PreSigned`-shaped fact set.
+`service::OnlineSigningStorage` wraps a backend; it signs `OnlineSigning`
+contexts and passes unsigned/presigned contexts through unchanged. Any signing
+error leaves the original context in place, so the engine returns `SERVFAIL`.
 
-ADR 0010 accepts the future design: keys stay in the Rust control plane, never
-cross the handler protocol, and online signing uses a per-generation
-`SigningContext` built from the P7 full-build snapshot plus a bounded signature
-cache. The library now contains the key-bundle loader, `SigningContext` with
-NSEC/NSEC3 proof material, a per-RRset signer, a bounded signature cache, and a
-rollover policy. None of it is wired into the engine, transport, or server
-path, so `OnlineSigning` still returns `SERVFAIL`.
+Online signing is enabled only by `auth-server --dnssec-key-bundle` on the
+memory backend. NSEC is the only denial mechanism in this slice; NSEC3 online
+proofs, delegation referrals, handler/SQL signing, and automatic rollover
+rebuilds remain unsupported and fail closed.
 
 ### 4.6 `handler-protocol`
 
@@ -426,7 +431,10 @@ DNSSEC modes are:
 
 - `Unsigned`: normal unsigned serving.
 - `PreSigned`: serve stored signatures and proofs.
-- `OnlineSigning`: not implemented; the engine returns `SERVFAIL`.
+- `OnlineSigning`: memory backend only, behind `--dnssec-key-bundle`; signed at
+  query time from an immutable per-zone context and served through the
+  `PreSigned` attachment path. Missing keys, unsupported proof cases, or signing
+  errors are `SERVFAIL`.
 
 For presigned zones, storage supplies RRSIGs plus NSEC/NSEC3 denial candidates.
 The engine attaches signatures for DO=1 or explicit DNSSEC queries and strips
@@ -434,6 +442,14 @@ unsolicited DNSSEC records when DO=0. It selects proofs for positive,
 NODATA, NXDOMAIN, wildcard, delegation, DS-at-cut, and DNAME paths. Missing
 signatures or proofs are `SERVFAIL`, never an unsigned downgrade. NSEC3
 iterations above 150 are rejected.
+
+For online-signing zones, `SigningService` signs answer/authority RRsets, the
+DNSKEY RRset, SOA, DNAME, and NSEC denial proofs. Supported negative cases are
+exact NODATA, ENT NODATA, NXDOMAIN, wildcard expansion, and wildcard type
+mismatch; DS presence/absence at a cut follows the ordinary answer/NODATA path.
+Strict delegation referrals, NSEC3 chains, and any missing key/proof material
+are explicit `SERVFAIL`. The signature cache is bounded by entry count and
+bytes; key-set replacement clears it.
 
 The SQL and C++ paths currently materialise the selected zone's DNSSEC rows
 when a signed apex is detected; there is no dedicated DNSSEC proof index. P7
@@ -470,7 +486,8 @@ independent validating-resolver conformance remain open.
 | Handler timeout / deadline | `SERVFAIL` (storage timeout) |
 | Handler overload | `SERVFAIL` (backend error) |
 | Missing presigned proof/signature | `SERVFAIL` |
-| `OnlineSigning` zone | `SERVFAIL` |
+| `OnlineSigning` without a ready key context | `SERVFAIL` |
+| Online-signing unsupported proof/referral/NSEC3 case | `SERVFAIL` |
 | Partial/unknown handler frame | Drop connection; next request reconnects |
 | Handler resolve-queue saturation | `OVERLOADED`; maps to storage failure |
 | Handler accept-queue saturation | Close the newly accepted connection |
@@ -510,7 +527,9 @@ yet. Metrics are intentionally aggregate-only.
 - Not production-ready; no SLO, failover, rollback, or freshness guarantee.
 - No MySQL CDC/GTID, snapshot publication barrier, or handler 0-RPC.
 - P7 is a memory full-build path only; signed zones fall back.
-- No online DNSSEC signing, key loading, signature cache, or rollover.
+- Online signing is memory-only, NSEC-only, and operator-restart driven; no
+  handler/SQL signing, NSEC3 online proofs, automatic rollover rebuilds, or
+  independent resolver conformance.
 - No dedicated DNSSEC proof index.
 - CNAME/DNAME chains are not chased.
 - `ANY` is not RFC 8482-minimised.
@@ -535,7 +554,7 @@ yet. Metrics are intentionally aggregate-only.
 | Pure resolution policy | `crates/auth-engine/src/lib.rs` |
 | Storage contract/memory/DNSSEC facts | `crates/auth-storage/src/lib.rs` |
 | SQL reference adapter | `crates/auth-storage/src/sql.rs` |
-| DNSSEC readiness policy | `crates/auth-dnssec/src/lib.rs` |
+| DNSSEC readiness/online signing | `crates/auth-dnssec/src/lib.rs`, `service.rs`, `signing.rs` |
 | Handler frame/payload | `crates/handler-protocol/src/lib.rs`, `resolve.rs` |
 | Handler UDS client | `crates/handler-client/src/lib.rs` |
 | P7 snapshot/publication | `crates/name-index/src/lib.rs` |

@@ -7,16 +7,17 @@ bounded storage RPC instead of the PowerDNS Core / GSQLBackend path.
 
 Current implementation architecture: `docs/architecture.md`
 
-> Status: P1/P2, P3, P4, P5 presigned DNSSEC, and the P7 Name Index core are
-> implemented. The Rust data plane, SQL reference adapter, and C++ MySQL handler
-> adapter are tested against MySQL 8.4.13. P4 includes candidate-name index
-> seeks, an optional reverse-name suffix index, aggregate metrics, and local
-> smoke/large-zone/matrix harnesses; a 5-repetition 1M-record smoke has been
-> run. P5 serves presigned RRSIG/NSEC/NSEC3 data and keeps online signing gated.
+> Status: P1/P2, P3, P4, P5 presigned DNSSEC, the P5 memory online-signing slice,
+> and the P7 Name Index core are implemented. The Rust data plane, SQL reference
+> adapter, and C++ MySQL handler adapter are tested against MySQL 8.4.13. P4
+> includes candidate-name index seeks, an optional reverse-name suffix index,
+> aggregate metrics, and local smoke/large-zone/matrix harnesses; a 5-repetition
+> 1M-record smoke has been run. P5 serves presigned RRSIG/NSEC/NSEC3 data and
+> can online-sign memory zones with an explicit key bundle (NSEC denial).
 > P7 provides a full-build immutable name index and explicit generation
 > publication; MySQL CDC and the handler 0-RPC path are deferred. PowerDNS
-> call-graph baseline, 10M-record tuning, online signing, CDC, and production
-> benchmarks are not complete. Overall remaining work and the OSS
+> call-graph baseline, 10M-record tuning, handler/SQL online signing, CDC, and
+> production benchmarks are not complete. Overall remaining work and the OSS
 > public-readiness gate are in `docs/TODO.md`; deferred P6/P5/P7 evidence is in
 > `docs/profiling/p6-hardening.md`. This is not production-ready.
 
@@ -49,12 +50,12 @@ Current implementation architecture: `docs/architecture.md`
 | P4 reverse-name index | Implemented (optional migration) | `records.name_reversed` + `domain_id_name_reversed`; removes descendant scan when applied; ADR 0007 |
 | PowerDNS SQL baseline | Harness implemented | `tools/mysql_baseline.sh` and `make profile-pdns`; SQL statement counts, not a call graph; see `docs/profiling/p4-powerdns-baseline.md` |
 | PowerDNS call-graph baseline | Not complete | compose provides PowerDNS 5.0.10; no call-graph/source-counter profile |
-| DNSSEC | Presigned implemented; signing core added | RRSIG/NSEC/NSEC3 selected for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; online signing remains `SERVFAIL` but the ADR 0010 key loader, signing context, signer, signature cache, and rollover policy exist; ADR 0008 and ADR 0010 |
+| DNSSEC | Presigned + memory online signing implemented | Presigned RRSIG/NSEC/NSEC3 for positive, NODATA, NXDOMAIN, wildcard, delegation, and DNAME; `--dnssec-key-bundle` online-signs a memory zone with NSEC denial, a bounded signature cache, and fail-closed handling for handler/SQL, NSEC3, referrals, missing keys, and signing errors; ADR 0008 and ADR 0010 |
 | Name Index / CDC | Core implemented; CDC deferred | full-build immutable snapshot, reversed-label lookup, generation publication, and `auth-server --name-index` for memory; signed/unknown zones fall back; MySQL 8.4.13 GTID/binlog APIs and event shapes verified, but CDC and handler 0-RPC are not implemented; ADR 0009 and ADR 0011 |
 | Benchmark matrix | Implemented (quick) | `tools/bench_matrix.py`; 24-run quick matrix passed; full 1560-run profile defined but not run |
 | Fuzz harness | Implemented | `fuzz/` cargo-fuzz targets + seed corpus; 1000-run non-coverage smoke; no campaign yet |
 | Benchmarks / 72h soak | Harness + 5-rep 1M smoke | 1M 5-rep and quick-matrix evidence exist; 10M, production baseline, and 72h soak are deferred |
-| Deferred P6/P5/P7 | Marked | 10M, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, expanded remote CI run, online DNSSEC signing, MySQL CDC/handler 0-RPC |
+| Deferred P6/P5/P7 | Marked | 10M, 72h, 1h soak/10min fuzz execution, full-mysqld ASan/UBSan, call graph, expanded remote CI run, handler/SQL online signing, NSEC3 online proofs, rollover automation, MySQL CDC/handler 0-RPC |
 
 ## What works now
 
@@ -69,11 +70,17 @@ Current implementation architecture: `docs/architecture.md`
   the parent; parent-zone preference for DS.
 - DNAME synthesis for strict descendants and `YXDOMAIN` on name overflow.
 - `REFUSED` for non-authoritative names and unsupported class; `SERVFAIL` for
-  storage failures, missing signed-zone proofs, and online-signing mode.
+  storage failures and missing signed-zone proofs.
 - Presigned DNSSEC serving for DO=1 and explicit DNSSEC RR queries: RRSIGs are
   attached to answer/authority RRsets, NSEC/NSEC3 proofs are selected for
   NODATA/NXDOMAIN/wildcard/delegation cases, and unsolicited DNSSEC records are
   stripped when DO=0. A signed answer without required proof is `SERVFAIL`.
+- Memory-backend online signing with `--dnssec-key-bundle`: positive A/AAAA/
+  other types, DNSKEY, explicit RRSIG and NSEC queries, NODATA, NXDOMAIN,
+  wildcard, wildcard type mismatch, SOA/NSEC proofs, and DS presence/absence at
+  a cut. Missing keys, NSEC3 online proof cases, strict referral proofs, and any
+  signing error stay `SERVFAIL`. The signature cache is bounded and cleared on
+  key-set replacement.
 - Bounded handler client protocol: request 4 KiB, response 4 MiB, RR/query
   1024, one in-flight request per connection slot.
 - SQL reference adapter over `domains`, `records`, and the PowerDNS
@@ -103,13 +110,16 @@ Current implementation architecture: `docs/architecture.md`
   NXDOMAIN cost then depends on the zone size.
 - No PowerDNS Core, GSQLBackend, REST API, or control-plane integration.
 - No AXFR/IXFR, NOTIFY, UPDATE, recursion, admin API, or TSIG.
-- Presigned DNSSEC is supported; online signing with keys from `cryptokeys`,
-  signature caching, and rollover are not served. `OnlineSigning` zones are
-  refused rather than silently downgraded to unsigned. ADR 0010 accepts the key
+- Presigned DNSSEC is supported. Online signing is limited to the memory
+  backend with `--dnssec-key-bundle` and NSEC denial; handler/SQL signing,
+  NSEC3 online proofs, strict referral proofs, automatic rollover rebuilds, and
+  independent resolver conformance are not served. Missing keys or unsupported
+  cases are refused rather than silently downgraded. ADR 0010 accepts the key
   boundary: signing stays in Rust, keys are loaded out-of-band, and no key
-  material crosses the handler protocol. The key-bundle loader, signing context,
-  signer, signature cache, and rollover policy exist as library modules; server
-  integration is still pending.
+  material crosses the handler protocol.
+- Online signing rejects a zonefile that already contains DNSKEY/RRSIG/NSEC/
+  NSEC3 material, and `--dnssec-key-bundle` is rejected with `--handler-socket`,
+  `--mysql-url`, and `--name-index`.
 - SQL and handler presigned proof paths materialize the zone's DNSSEC rows for
   signed zones; there is no dedicated proof index yet (P7).
 - P7 provides a full-build immutable snapshot and explicit publication API.
@@ -159,6 +169,11 @@ cargo build --workspace
 cargo test --workspace
 cargo run -p auth-server -- --listen 127.0.0.1:5353
 cargo run -p auth-server -- --listen 127.0.0.1:5353 --name-index
+# memory online signing (ADR 0010 key bundle; NSEC denial)
+cargo run -p auth-server -- \
+  --listen 127.0.0.1:5353 \
+  --zone-file ./example.zone \
+  --dnssec-key-bundle /etc/pdns/online-keys
 ```
 
 The default demo zone is `example.com.`:
@@ -192,6 +207,24 @@ cargo run -p auth-server -- \
 | `--handler-socket` | `AUTH_HANDLER_SOCKET` | unset | use a handler RPC UDS instead of memory |
 | `--mysql-url` | `AUTH_MYSQL_URL` | unset | SQL reference adapter (`--features sql` builds only) |
 | `--name-index` | `AUTH_NAME_INDEX` | `false` | build P7 generation 1 over the memory zone (not handler/SQL) |
+| `--dnssec-key-bundle` | `AUTH_DNSSEC_KEY_BUNDLE` | unset | memory-only online signing from an ADR 0010 key bundle (NSEC denial; rejected with handler/SQL/name-index) |
+
+## Memory online signing
+
+`--dnssec-key-bundle` loads the ADR 0010 bundle, builds a signing context for
+the loaded memory-zone apex, and treats that zone as `OnlineSigning`. The zone
+must be unsigned in the zonefile (no DNSKEY/RRSIG/NSEC/NSEC3). Supported proof
+cases are positive answers, DNSKEY/RRSIG/NSEC queries at existing non-ENT
+names, NODATA, ENT NODATA, NXDOMAIN, wildcard expansion, wildcard type
+mismatch, and DS presence/absence at a cut. NSEC3 online proofs, strict referral
+proofs, handler/SQL signing, explicit NSEC-at-ENT queries, and rollover rebuild
+automation remain `SERVFAIL`/unimplemented.
+
+```sh
+dig +dnssec @127.0.0.1 -p 5353 www.example.com A
+dig +dnssec @127.0.0.1 -p 5353 missing.example.com A
+dig +dnssec @127.0.0.1 -p 5353 example.com DNSKEY
+```
 
 ## Handler RPC mode
 
@@ -378,7 +411,8 @@ remaining evidence and production hardening are:
 3. Additional production hardening: full-mysqld ASan/UBSan, 1h soak/10min fuzz
    execution, 72h soak, and a coverage-guided fuzz campaign (P6). CI exists but
    has not run on GitHub yet.
-4. Online DNSSEC signing (key source, signature cache, rollover) and the
+4. Online DNSSEC signing beyond the memory/NSEC slice (handler/SQL signing,
+   NSEC3 online proofs, rollover automation, resolver conformance) and the
    P7 Name Index CDC/publication production path. The full-build snapshot and
    explicit generation API exist under ADR 0009; presigned DNSSEC is implemented
    under ADR 0008, while independent validating-resolver and NSEC3 Opt-Out
@@ -387,8 +421,11 @@ remaining evidence and production hardening are:
 P5 presigned DNSSEC is implemented under ADR 0008. It serves RRSIGs for
 DO=1/explicit DNSSEC queries, selects NSEC/NSEC3 proofs for NODATA, NXDOMAIN,
 wildcard, delegation, and DNAME paths, and fails closed when signature or proof
-data is missing. Online signing, key loading, signature cache/rollover, and
-independent validating-resolver/NSEC3 Opt-Out conformance remain open.
+data is missing. The memory backend can also online-sign with
+`--dnssec-key-bundle` (NSEC denial, bounded cache, key-set replacement clears the
+cache). Handler/SQL online signing, NSEC3 online proofs, automatic rollover
+rebuilds, and independent validating-resolver/NSEC3 Opt-Out conformance remain
+open.
 
 P7 Name Index core is implemented under ADR 0009: an immutable full-build
 snapshot, reversed-label trie lookup for exact/ENT/cut/DNAME/wildcard facts,

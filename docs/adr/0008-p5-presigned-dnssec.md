@@ -1,6 +1,7 @@
 # ADR 0008: P5 presigned DNSSEC serving
 
-Status: Accepted (P5 presigned serving complete; online signing remains gated)
+Status: Accepted (P5 presigned serving complete; online signing has a
+memory-only NSEC slice behind an explicit key bundle)
 
 ## Context
 
@@ -13,8 +14,9 @@ fully presigned records or online-signing key material in `cryptokeys`.
 ## Decision
 
 - Implement presigned DNSSEC first. `DnssecMode::PreSigned` is servable.
-  `DnssecMode::OnlineSigning` remains a hard `SERVFAIL` until a key source,
-  signature cache, rollover policy, and secret-handling path are implemented.
+  `DnssecMode::OnlineSigning` is now servable only through the memory-backend
+  `--dnssec-key-bundle` path and an NSEC-only online-signing context (ADR 0010).
+  Handler/SQL online signing and NSEC3 online proofs remain `SERVFAIL`.
 - `auth-storage` detects signed zones from RRSIG/NSEC/NSEC3/NSEC3PARAM/DNSKEY
   records unless the caller explicitly selected a mode. The existing
   `NameFacts.denial_candidates` list carries preselected proof RRsets and the
@@ -58,8 +60,9 @@ fully presigned records or online-signing key material in `cryptokeys`.
 ## Consequences
 
 - Presigned unsigned-PoC zones are now served instead of refused.
-- Online signing is still not available; operators must presign zones or remain
-  on the existing PowerDNS path.
+- Online signing is available only for the memory backend with an explicit key
+  bundle and NSEC denial; other backends must presign zones or remain on the
+  existing PowerDNS path.
 - The SQL/handler proof path materializes DNSSEC rows; P7 may add a served
   generation/proof index to avoid that work.
 - Full DNSSEC conformance still depends on independent validating-resolver and

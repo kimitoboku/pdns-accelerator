@@ -23,7 +23,7 @@ use std::fmt;
 use std::ops::Bound::{Excluded, Unbounded};
 
 use auth_storage::{Name, Rrset, Rtype, MAX_NSEC3_ITERATIONS};
-use domain::base::iana::{Class, Nsec3HashAlgorithm};
+use domain::base::iana::{Class, Nsec3HashAlgorithm, SecurityAlgorithm};
 use domain::base::name::{NameBuilder, ToName};
 use domain::dnssec::common::nsec3_hash;
 use domain::dnssec::sign::denial::nsec3::mk_hashed_nsec3_owner_name;
@@ -103,6 +103,14 @@ pub enum SigningError {
     InvalidValidityPolicy,
     #[error("name exceeds the DNS name length limit")]
     NameTooLong,
+    #[error("no online-signing context is ready for the zone")]
+    ZoneNotReady,
+    #[error("delegation referral proofs are not implemented for online signing")]
+    UnsupportedReferral,
+    #[error("this denial-proof case is not implemented for online signing")]
+    UnsupportedProofCase,
+    #[error("signature cache is unavailable")]
+    CacheUnavailable,
 }
 
 /// Bounded signature validity policy.
@@ -509,6 +517,19 @@ impl SigningContext {
     /// Generation identifier of the key set.
     pub fn key_set_generation(&self) -> u64 {
         self.keys.key_set_generation()
+    }
+
+    /// DNSKEY RRset containing every published key.
+    pub fn dnskey_rrset(&self) -> &Rrset {
+        self.keys.dnskey_rrset()
+    }
+
+    /// Key tag and algorithm of the key selected for `rtype`.
+    ///
+    /// This is public cache-key metadata only; it exposes no key bytes.
+    pub fn signing_key_info(&self, rtype: Rtype) -> Option<(u16, SecurityAlgorithm)> {
+        let key = self.keys.signing_key_for(rtype)?;
+        Some((key.dnskey().key_tag(), key.algorithm()))
     }
 
     /// Signature validity policy.

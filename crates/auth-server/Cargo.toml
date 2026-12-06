@@ -15,6 +15,7 @@ default = []
 sql = ["auth-storage/sql"]
 
 [dependencies]
+auth-dnssec = { path = "../auth-dnssec" }
 auth-storage = { path = "../auth-storage" }
 auth-transport = { path = "../auth-transport" }
 clap.workspace = true

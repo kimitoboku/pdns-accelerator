@@ -203,8 +203,8 @@ fn find_signature(facts: &NameFacts, rrset: &Rrset) -> Option<Rrset> {
             if let Some(signature) = wildcard
                 .rrsets
                 .iter()
-                .find(|candidate| candidate.rtype() == Rtype::RRSIG)
-                .and_then(|rrsig| rrsig.rrsigs_covering(rrset.rtype()))
+                .filter(|candidate| candidate.rtype() == Rtype::RRSIG)
+                .find_map(|rrsig| rrsig.rrsigs_covering(rrset.rtype()))
             {
                 return Some(signature.with_owner(rrset.owner.clone()));
             }
@@ -212,8 +212,8 @@ fn find_signature(facts: &NameFacts, rrset: &Rrset) -> Option<Rrset> {
     } else if let Some(signature) = facts
         .rrsets
         .iter()
-        .find(|candidate| candidate.rtype() == Rtype::RRSIG)
-        .and_then(|rrsig| rrsig.rrsigs_covering(rrset.rtype()))
+        .filter(|candidate| candidate.rtype() == Rtype::RRSIG)
+        .find_map(|rrsig| rrsig.rrsigs_covering(rrset.rtype()))
     {
         return Some(signature);
     }
@@ -221,8 +221,8 @@ fn find_signature(facts: &NameFacts, rrset: &Rrset) -> Option<Rrset> {
     facts
         .denial_candidates
         .iter()
-        .find(|candidate| candidate.rtype() == Rtype::RRSIG && candidate.owner == rrset.owner)
-        .and_then(|rrsig| rrsig.rrsigs_covering(rrset.rtype()))
+        .filter(|candidate| candidate.rtype() == Rtype::RRSIG && candidate.owner == rrset.owner)
+        .find_map(|rrsig| rrsig.rrsigs_covering(rrset.rtype()))
 }
 
 fn is_soa_signature(rrset: &Rrset) -> bool {

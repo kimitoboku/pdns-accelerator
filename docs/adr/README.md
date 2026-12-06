@@ -15,7 +15,7 @@ publication contract, or any decision that is expensive to reverse.
 | [0007](0007-p4-reverse-name-index.md) | P4 reverse-name suffix index | Accepted (optional migration) |
 | [0008](0008-p5-presigned-dnssec.md) | P5 presigned DNSSEC serving | Accepted (online signing gated) |
 | [0009](0009-p7-name-index.md) | P7 immutable name index and publication | Accepted (CDC/0-RPC deferred) |
-| [0010](0010-p5-online-signing-boundary.md) | P5 online-signing key boundary and signing model | Accepted (design; implementation pending) |
+| [0010](0010-p5-online-signing-boundary.md) | P5 online-signing key boundary and signing model | Accepted (memory/NSEC serving slice implemented; handler/SQL and NSEC3 open) |
 | [0011](0011-p7-cdc-publication-contract.md) | P7 snapshot, CDC, and publication contract | Accepted (contract; CDC/0-RPC deferred) |
 
 ## Conventions

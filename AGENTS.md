@@ -49,12 +49,15 @@ by guessing.
   do not assume the existing name index can do suffix scans.
 - P5 presigned DNSSEC is implemented under ADR 0008: RRSIG attachment,
   NSEC/NSEC3 proof selection, DO handling, and fail-closed signed serving.
-  Online signing with `cryptokeys` key loading, signature cache, and rollover is
-  not implemented and remains `SERVFAIL`. ADR 0010 records the accepted key
-  boundary: Rust-side signing, out-of-band key loading, no handler key
-  transport, and a signing context built from the P7 full-build source. The
-  key loader, signing context, signer, signature cache, and rollover policy
-  exist as library modules; engine/transport/server integration is pending.
+  ADR 0010 records the accepted key boundary: Rust-side signing, out-of-band key
+  loading, no handler key transport, and a signing context built from the P7
+  full-build source. The key loader, signing context, signer, signature cache,
+  and rollover policy exist as library modules. A memory-only online-signing
+  slice is now wired behind `auth-server --dnssec-key-bundle`: matching zones
+  are marked `OnlineSigning`, signed with NSEC denial, and served through the
+  shared signature cache. Handler/SQL online signing, NSEC3 online proofs,
+  rollover rebuild automation, and independent resolver conformance remain
+  open.
 - P7 Name Index core is implemented under ADR 0009: a full-build immutable
   snapshot, reversed-label exact/ENT/cut/DNAME/wildcard lookup, explicit
   generation publication, and `IndexedStorage` fallback policies. Signed zones
@@ -162,7 +165,13 @@ Run the server:
 
 ```sh
 cargo run -p auth-server -- --listen 127.0.0.1:5353
+cargo run -p auth-server -- --listen 127.0.0.1:5353 \
+  --zone-file zone.txt --dnssec-key-bundle /etc/pdns/keys
 ```
+
+`--dnssec-key-bundle` is memory-backend only and is rejected with the handler,
+SQL, and name-index modes. It marks the loaded zone `OnlineSigning` and signs
+with NSEC denial; an unsigned zonefile is required.
 
 Run the full comparison stack:
 
@@ -189,8 +198,10 @@ Keep these boundaries; they are the point of the project.
 6. Storage failure must become `SERVFAIL`, never `NXDOMAIN`. Never generate a
    wrong negative answer from partial data.
 7. Signed zones must not be silently served unsigned. `PreSigned` zones are
-   served with selected RRSIG/NSEC/NSEC3 proofs. `OnlineSigning` still causes
-   `SERVFAIL` until key loading/signature cache land.
+   served with selected RRSIG/NSEC/NSEC3 proofs. `OnlineSigning` is servable
+   only through `auth-server --dnssec-key-bundle` on the memory backend; every
+   missing key, missing proof, unsupported case, or signing error is
+   `SERVFAIL`.
 8. No `unsafe` code. Crates use `#![forbid(unsafe_code)]`.
 
 ## Handler RPC rules
@@ -299,7 +310,9 @@ Keep these boundaries; they are the point of the project.
   NODATA/NXDOMAIN, wildcard, delegation, and DNAME; add SQL differential cases
   for NSEC and NSEC3 zones; keep C++ golden proof tests and `make test-handler`
   green. Missing signatures/proofs must stay `SERVFAIL`, and `OnlineSigning`
-  must not be served unsigned.
+  must not be served unsigned. Online-signing changes must cover positive,
+  NODATA, NXDOMAIN, wildcard, DNSKEY/RRSIG queries, missing-key and unsupported
+  proof cases, and cache hit/miss plus key-set replacement invalidation.
 - Fault work covers DB restart, UDS disconnect, partial frame, timeout, queue
   saturation, DDL, and shutdown in `make test-handler`; keep that suite green.
 - Matrix/fuzz changes: run `make bench-matrix MATRIX_PROFILE=quick` against the
@@ -358,9 +371,11 @@ checks.
 - Production benchmark baseline, coverage-guided fuzzing, 1h soak evidence, and
   72h soak. A fuzz harness/seed corpus and CI workflow exist, but CI has not run
   on GitHub yet.
-- P5 presigned DNSSEC is implemented, but online signing (cryptokeys loading,
-  signature cache, rollover, secret handling), independent validating-resolver
-  conformance, and NSEC3 Opt-Out fixtures remain open.
+- P5 presigned DNSSEC is implemented, and a memory-only online-signing slice is
+  wired behind `auth-server --dnssec-key-bundle` (NSEC denial, bounded cache).
+  Handler/SQL online signing, NSEC3 online proofs, automatic rollover rebuilds,
+  independent validating-resolver conformance, and NSEC3 Opt-Out fixtures remain
+  open.
 - P7 Name Index core is implemented (full-build snapshot, generation publish,
   memory-only server flag). MySQL CDC/GTID handoff, publication barriers,
   external-writer detection, signed-zone proof indexes, handler 0-RPC, and

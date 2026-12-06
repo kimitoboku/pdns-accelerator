@@ -14,7 +14,7 @@ mysql-source = "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.tar.gz"
 mysql-source-sha256 = "f6ddc7f7fb6462bab8b533b13c06af3fff57fa9ca12259b81ab13cd9930b9d58"
 powerdns = "5.0.10 (compose reference image; coarse smoke harness only)"
 
-dnssec-p5 = "presigned NSEC/NSEC3 serving; online signing remains gated"
+dnssec-p5 = "presigned NSEC/NSEC3 serving; memory-only online signing with NSEC denial (ADR 0010); handler/SQL signing and NSEC3 online proofs gated"
 dnssec-p5-adr = "docs/adr/0008-p5-presigned-dnssec.md"
 mysql-plugin-nsec3-crypto = "system libcrypto (OpenSSL EVP SHA-1)"
 
