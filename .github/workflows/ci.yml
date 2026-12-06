@@ -162,12 +162,48 @@ jobs:
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.24.3
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      - uses: gitleaks/gitleaks-action@v3
+      - name: Install gitleaks
+        run: |
+          case "$(uname -m)" in
+            x86_64) arch=x64 ;;
+            aarch64|arm64) arch=arm64 ;;
+            *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+          esac
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"
+          curl -sSfL "https://github.com/zricethezav/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}" \
+            | tar -xz -C /usr/local/bin gitleaks
+
+      # gitleaks-action@v3 always builds `<base>^..<head>` for push events,
+      # which fails when a force-push introduces a new root commit. Scan the
+      # full history in that case instead of only the pushed range.
+      - name: Scan Git history
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_COMMENTS: "false"
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] \
+            || { git rev-parse --verify --quiet "${BASE_SHA}^{commit}" >/dev/null \
+                 && git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"; }; then
+            log_opts="--no-merges --first-parent ${BASE_SHA}..${HEAD_SHA}"
+          else
+            log_opts="--no-merges --first-parent ${HEAD_SHA}"
+          fi
+          gitleaks detect --redact -v --exit-code=2 \
+            --report-format=sarif --report-path=results.sarif \
+            --log-opts="$log_opts"
+
+      - name: Upload secret scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-results.sarif
+          path: results.sarif
+          if-no-files-found: ignore
