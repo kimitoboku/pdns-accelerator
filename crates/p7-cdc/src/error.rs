@@ -15,6 +15,8 @@ pub enum CdcError {
     Storage(#[from] StorageError),
     #[error("MySQL backend failure: {0}")]
     Backend(String),
+    #[error("CDC source configuration is invalid: {0}")]
+    Configuration(String),
     #[error("snapshot build exceeded the {resource} bound of {limit}")]
     BoundExceeded { resource: &'static str, limit: u64 },
     #[error("CDC generation is invalidated: {0}")]
