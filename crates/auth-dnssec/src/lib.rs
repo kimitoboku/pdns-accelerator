@@ -2,10 +2,10 @@
 //!
 //! Presigned proof selection lives in `auth-storage`; this crate owns the
 //! serving-mode readiness policy shared by the data plane. Online signing core
-//! types (key loading, signing context, signer, denial-proof material) live in
-//! [`keys`] and [`signing`]. They are not wired into serving yet:
-//! `OnlineSigning` remains `SERVFAIL` until a signature cache and server
-//! integration exist.
+//! types (key loading, signing context, signer, denial-proof material, cache,
+//! and rollover policy) live in [`keys`], [`signing`], [`cache`], and
+//! [`rollover`]. They are not wired into serving yet: `OnlineSigning` remains
+//! `SERVFAIL` until server integration and the full signing path exist.
 
 #![forbid(unsafe_code)]
 
@@ -13,12 +13,18 @@ use auth_storage::{DnssecMode, MAX_NSEC3_ITERATIONS};
 
 pub mod cache;
 pub mod keys;
+pub mod rollover;
 pub mod signing;
 
 pub use cache::{
     canonical_rrset_digest, CacheError, SignatureCache, SignatureCacheKey, SignatureCacheStats,
 };
 pub use keys::{KeyBundle, KeyError, KeyInfo, ZoneKeySet};
+pub use rollover::{
+    effective_role, plan_rollover, select_dnskey_signer, select_ordinary_signer, should_rebuild,
+    validate_key_set, KeyDefect, KeyRef, KeySetChange, KeyState, RolloverError, RolloverPlan,
+    RolloverPolicy, SignerSelection, SigningRole,
+};
 pub use signing::{
     Nsec3Cover, Nsec3Match, Nsec3Params, Nsec3Proof, NsecProof, SignatureValidity, Signer,
     SigningContext, SigningError,
