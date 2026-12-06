@@ -11,12 +11,17 @@ default = []
 # The MySQL snapshot/control-plane reader needs the optional MySQL client tree.
 # Keep it off the default workspace build so the 1.87 MSRV baseline stays valid.
 sql = ["dep:mysql"]
+# The binlog transport reuses the MySQL connection for position/log metadata and
+# adds the pure-Rust binlog decoder. It is one-shot catch-up only; continuous
+# tailing is a documented follow-up.
+binlog = ["sql", "dep:mysql_common"]
 
 [dependencies]
 auth-storage = { path = "../auth-storage" }
 name-index = { path = "../name-index" }
 domain.workspace = true
 mysql = { version = "28", default-features = false, features = ["default-rust"], optional = true }
+mysql_common = { version = "0.37.3", default-features = false, features = ["binlog"], optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 

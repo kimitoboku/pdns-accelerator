@@ -1,9 +1,10 @@
 //! CDC input model.
 //!
-//! This crate intentionally has no MySQL binlog transport. A future transport
-//! decodes `Gtid`/`Query`/`Table_map`/`*_rows`/`Xid` into these transaction-sized
-//! events. The model is transport-neutral so ordering, idempotency, and
-//! invalidation can be tested without a live replication stream.
+//! The model is transport-neutral so ordering, idempotency, and invalidation
+//! can be tested without a live replication stream. The optional `binlog`
+//! feature decodes `Gtid`/`Query`/`Table_map`/`*_rows`/`Xid` into these
+//! transaction-sized events; [`SyntheticSource`] remains the deterministic test
+//! source.
 
 #![forbid(unsafe_code)]
 

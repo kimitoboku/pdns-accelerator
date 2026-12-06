@@ -14,14 +14,19 @@
 //! - [`publish`] gates generation publication on GTID coverage, matching schema,
 //!   and a strictly newer generation, then swaps atomically through
 //!   [`name_index::PublishedNameIndex`].
+//! - [`binlog`] (feature `binlog`) implements one-shot catch-up from the MySQL
+//!   binlog using the external `mysqlbinlog --raw` client and the pure-Rust
+//!   decoder from `mysql_common`. Continuous tailing, handler 0-RPC, and
+//!   serving integration remain out of scope.
 //!
-//! **The MySQL binlog transport is intentionally absent.** [`events::BinlogSource`]
-//! and [`events::SyntheticSource`] define the boundary a follow-up transport will
-//! implement. No live CDC or handler 0-RPC path is claimed here.
+//! [`events::BinlogSource`] remains the transport boundary. No live CDC
+//! serving path or handler 0-RPC path is claimed here.
 
 #![forbid(unsafe_code)]
 
 pub mod apply;
+#[cfg(feature = "binlog")]
+pub mod binlog;
 pub mod error;
 pub mod events;
 pub mod gtid;
