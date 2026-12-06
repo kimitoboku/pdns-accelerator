@@ -9,6 +9,7 @@ members = [
     "crates/handler-client",
     "crates/handler-protocol",
     "crates/name-index",
+    "crates/p7-cdc",
 ]
 
 [workspace.package]
