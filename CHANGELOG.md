@@ -29,6 +29,13 @@ pre-release and does not yet have production support.
   (1.87 and 1.89), and secret scanning.
 - Operations, limitations, benchmarking, project/versioning, ADR index, and
   C++ adapter README pages.
+- ADR 0010 records the online-signing key boundary (Rust-side signing, out-of-band
+  keys, no handler key transport) and ADR 0011 records the GTID-anchored
+  snapshot/CDC contract with handler 0-RPC explicitly deferred.
+- Online-signing key-bundle loader (`auth-dnssec::keys`): validates Ed25519 and
+  ECDSA P-256 keys, `active`/`published`, flags, owner/zone binding, key tags,
+  `0600` private files, and builds the DNSKEY RRset. Serving remains
+  `SERVFAIL`; the signing context and signer are pending.
 
 ### Changed
 

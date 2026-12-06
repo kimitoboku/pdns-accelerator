@@ -21,7 +21,7 @@ repository = "https://github.com/kimitoboku/pdns-accelerator"
 [workspace.dependencies]
 bytes = "1"
 clap = { version = "4", features = ["derive", "env"] }
-domain = { version = "0.13.1", features = ["zonefile", "ring"] }
+domain = { version = "0.13.1", features = ["zonefile", "ring", "unstable-sign"] }
 octseq = "0.6.1"
 thiserror = "2"
 tokio = { version = "1.54", features = [

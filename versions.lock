@@ -1,7 +1,7 @@
 # Pinned external inputs for the P0/P3/P4/P5/P7 gates.
 # Update only together with docs/adr/0001-p0-version-pin.md, ADR 0005, ADR 0008, and ADR 0009.
 domain = "0.13.1"
-domain-features = ["zonefile", "ring"]
+domain-features = ["zonefile", "ring", "unstable-sign"]
 domain-msrv = "1.87.0"
 rust = "1.95.0"
 mysql = "8.4.13 (official mysql:8.4.13 image; dynamic plugin load verified)"

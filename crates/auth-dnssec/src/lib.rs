@@ -8,6 +8,10 @@
 
 use auth_storage::{DnssecMode, MAX_NSEC3_ITERATIONS};
 
+pub mod keys;
+
+pub use keys::{KeyBundle, KeyError, KeyInfo, ZoneKeySet};
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DnssecError {
     #[error("DNSSEC mode {0:?} is not implemented yet (P5)")]

@@ -11,6 +11,8 @@ the dependency audit tracked in `docs/TODO.md` before any public release.
 | `octseq` 0.6.1 | DNS octet sequences | BSD-3-Clause | Transitive dependency of `domain` |
 | Rust workspace crates | build/test | licenses resolved by Cargo metadata | Run `cargo-deny`/license audit before release |
 | `ring` 0.17.14 | crypto backend used by `domain` | Apache-2.0 AND ISC | Transitive dependency |
+| `secrecy` 0.10.3 | secret-key bytes in `domain` signing | Apache-2.0 OR MIT | Transitive dependency of the `unstable-sign` feature |
+| `zeroize` 1.9.2 | secret zeroization in `secrecy`/`domain` | Apache-2.0 OR MIT | Transitive dependency |
 | `mysql` 28.0.4 | SQL reference adapter client | MIT/Apache-2.0 | Rust client library; not MySQL server code |
 | TOKIO / tracing / thiserror / clap | runtime and CLI | MIT/Apache-2.0 family | Exact versions in `Cargo.lock` |
 | OpenSSL / `libcrypto` | C++ NSEC3 SHA-1 provider | Apache-2.0 (OpenSSL 3) | System library in the adapter image |

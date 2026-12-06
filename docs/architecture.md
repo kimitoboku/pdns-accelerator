@@ -152,6 +152,14 @@ DNSSEC-mode check and the NSEC3 iteration limit. It is not wired into the
 current server path; the serving enforcement is in `auth-storage` and
 `auth-engine`. Online signing is not implemented.
 
+ADR 0010 accepts the future design: keys stay in the Rust control plane, never
+cross the handler protocol, and online signing uses a per-generation
+`SigningContext` built from the P7 full-build snapshot plus a bounded signature
+cache. The first implementation slice (`auth-dnssec::keys`) loads and validates
+Ed25519/ECDSA P-256 key bundles, enforces `0600` private files, and builds the
+DNSKEY RRset. The signing context and signer are not implemented, so
+`OnlineSigning` still returns `SERVFAIL`.
+
 ### 4.6 `handler-protocol`
 
 `crates/handler-protocol` is the only Rust/C++ boundary. It defines:
@@ -199,6 +207,11 @@ authoritative backend until a DNSSEC proof index exists. The current server only
 builds the snapshot from memory storage. A full build from SQL/handler data,
 MySQL CDC/GTID handoff, publication barriers, external-writer detection, and
 the handler 0-RPC path are not implemented.
+
+ADR 0011 defines the future control-plane contract (GTID-anchored consistent
+snapshot, ordered idempotent ROW/FULL replay, schema-fingerprint invalidation,
+and opt-in bounded staleness) and explicitly defers handler 0-RPC. The current
+P7 path remains an explicit full-build snapshot with no freshness guarantee.
 
 ### 4.9 C++ MySQL handler adapter
 

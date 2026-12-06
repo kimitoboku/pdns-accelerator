@@ -15,6 +15,8 @@ publication contract, or any decision that is expensive to reverse.
 | [0007](0007-p4-reverse-name-index.md) | P4 reverse-name suffix index | Accepted (optional migration) |
 | [0008](0008-p5-presigned-dnssec.md) | P5 presigned DNSSEC serving | Accepted (online signing gated) |
 | [0009](0009-p7-name-index.md) | P7 immutable name index and publication | Accepted (CDC/0-RPC deferred) |
+| [0010](0010-p5-online-signing-boundary.md) | P5 online-signing key boundary and signing model | Accepted (design; implementation pending) |
+| [0011](0011-p7-cdc-publication-contract.md) | P7 snapshot, CDC, and publication contract | Accepted (contract; CDC/0-RPC deferred) |
 
 ## Conventions
 
@@ -30,7 +32,9 @@ publication contract, or any decision that is expensive to reverse.
 
 ## Open decisions tracked elsewhere
 
-- P5 online-signing key boundary and secret path (not yet recorded).
-- P7 MySQL CDC/GTID and publication-barrier contract (not yet recorded).
 - Distribution/license model for the MySQL plugin (external review, tracked in
   `docs/TODO.md`).
+- A secret-transport design for database-resident keys, if the out-of-band key
+  export from ADR 0010 proves impractical.
+- A signed-zone proof index and a future 0-RPC status contract, if ADR 0011's
+  deferred handler fast path is revisited.

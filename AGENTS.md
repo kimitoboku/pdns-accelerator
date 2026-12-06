@@ -5,7 +5,7 @@ Instructions for coding agents working in this repository.
 ## Read first
 
 1. `docs/architecture.md` (current implemented components and runtime flows).
-2. `docs/adr/0001`..`0009` (accepted decisions and open gates).
+2. `docs/adr/0001`..`0011` (accepted decisions and open gates).
 3. `docs/TODO.md` (authoritative remaining work, milestones, and the OSS
    public-readiness gate).
 4. `docs/profiling/p3-cpp-handler-adapter.md`,
@@ -50,12 +50,18 @@ by guessing.
 - P5 presigned DNSSEC is implemented under ADR 0008: RRSIG attachment,
   NSEC/NSEC3 proof selection, DO handling, and fail-closed signed serving.
   Online signing with `cryptokeys` key loading, signature cache, and rollover is
-  not implemented and remains `SERVFAIL`.
+  not implemented and remains `SERVFAIL`. ADR 0010 records the accepted key
+  boundary: Rust-side signing, out-of-band key loading, no handler key
+  transport, and a signing context built from the P7 full-build source. The
+  first slice (`auth-dnssec::keys`) loads and validates Ed25519/ECDSA P-256 key
+  bundles and builds the DNSKEY RRset; the signer/context are pending.
 - P7 Name Index core is implemented under ADR 0009: a full-build immutable
   snapshot, reversed-label exact/ENT/cut/DNAME/wildcard lookup, explicit
   generation publication, and `IndexedStorage` fallback policies. Signed zones
   return `Unavailable`; MySQL CDC/GTID handoff, automatic publication barriers,
-  signed proof indexes, and a handler 0-RPC path are not implemented.
+  signed proof indexes, and a handler 0-RPC path are not implemented. ADR 0011
+  defines the GTID-anchored CDC/publication contract and explicitly defers
+  0-RPC; a MySQL 8.4.13 API spike is required before coding.
 - A 5-repetition 1M-record evidence capture, quick benchmark matrix, fallback
   tests, fuzz harness/seed corpus, and PowerDNS SQL statement-count baseline
   exist. No PowerDNS call-graph/source-counter profile, 10M-record result,

@@ -22,6 +22,9 @@ Implemented and locally verified:
   aggregate metrics, large-zone/matrix/evidence harnesses.
 - P5 presigned DNSSEC: RRSIG attachment, NSEC/NSEC3 proof selection, DO
   handling, fail-closed signed serving, SQL/C++ live signed differentials.
+  Online-signing key bundle loader (ADR 0010) validates Ed25519/ECDSA P-256
+  keys and builds the DNSKEY RRset; signing context/signer/serving remain
+  disabled.
 - P7 Name Index core: immutable full-build snapshot, reversed-label lookup,
   explicit generation publication, `IndexedStorage` fallback policies, and
   `auth-server --name-index` for the memory backend.
@@ -32,7 +35,8 @@ Implemented and locally verified:
 Not implemented or not yet evidenced:
 
 - Online DNSSEC signing/key loading/signature cache/rollover.
-- MySQL CDC/GTID handoff, automatic publication barriers, handler 0-RPC.
+- MySQL CDC/GTID handoff, automatic publication barriers, and handler 0-RPC
+  (0-RPC is explicitly deferred by ADR 0011).
 - PowerDNS call-graph profile, 10M-record run, cold/warm/full matrix,
   coverage-guided fuzz campaign, 1h/72h soak, full-mysqld sanitizer.
 - GitHub Actions remote execution of the full CI matrix and OSS publication
@@ -59,18 +63,26 @@ require the legal/license gate to pass before any binary or source release.
 
 ### Online signing and keys
 
-- [ ] Decide and record the key boundary in an ADR: whether online signing lives
+- [x] Decide and record the key boundary in an ADR: whether online signing lives
       in the Rust engine, `auth-storage`, or the C++ adapter. Do not leak key
       material through the handler protocol without a reviewed secret path.
-- [ ] Parse PowerDNS `cryptokeys.content` (ISC private-key format) using the
-      verified `domain` DNSSEC API; support only reviewed algorithms.
-- [ ] Honour `cryptokeys.active`/`published`, key flags, algorithm, and zone
+      Recorded in ADR 0010: signing stays in `auth-dnssec`, keys are loaded by
+      the control plane, and no key material crosses the handler protocol.
+- [x] Parse PowerDNS `cryptokeys.content` (ISC private-key format) using the
+      verified `domain` DNSSEC API; support only reviewed algorithms. ADR 0010
+      limits v1 to ECDSAP256SHA256 and ED25519; the bundle loader validates and
+      builds the DNSKEY RRset. Serving remains disabled.
+- [x] Honour `cryptokeys.active`/`published`, key flags, algorithm, and zone
       binding; reject unsupported or inconsistent keys.
 - [ ] Implement bounded signature cache keyed by zone generation, key tag,
       algorithm, RRset canonical bytes, inception, and expiration.
-- [ ] Implement KSK/ZSK rollover and pre-publication/retirement behavior.
-- [ ] Define secret handling: no QNAME/RDATA/key logging, redacted errors,
-      zeroization/evaluation if a secret-handling crate is added.
+- [ ] Implement the per-generation `SigningContext`, per-query signer, and
+      NSEC/NSEC3 proof source (ADR 0010).
+- [ ] Implement KSK/ZSK rollover and pre-publication/retirement behavior. The
+      loader already selects active SEP/non-SEP roles; timing/rebuild policy is
+      still open.
+- [x] Define secret handling: no QNAME/RDATA/key logging, redacted errors,
+      secrecy-backed key bytes, `0600` private files, and no symlinks.
 - [ ] Keep `OnlineSigning` fail-closed until all of the above exist.
 
 ### DNSSEC conformance
@@ -91,8 +103,9 @@ require the legal/license gate to pass before any binary or source release.
 
 ### Snapshot source and rebuild
 
-- [ ] Add a bounded full-snapshot builder from the SQL reference adapter and/or
-      handler path; record source generation and build time.
+- [ ] Add a bounded full-snapshot builder from a dedicated read-only SQL
+      connection (not the per-query handler protocol); record source generation
+      and build time. See ADR 0011.
 - [ ] Decide whether full builds scan all zones or use a control-plane export;
       do not add an unbounded per-query scan.
 - [ ] Measure snapshot memory, rebuild peak memory (double buffer), and rebuild
@@ -101,13 +114,15 @@ require the legal/license gate to pass before any binary or source release.
 
 ### CDC and publication contract
 
-- [ ] Define the MySQL CDC/GTID contract in an ADR: binlog position, transaction
+- [x] Define the MySQL CDC/GTID contract in an ADR: binlog position, transaction
       grouping, gap detection, schema-change handling, and generation binding.
+      Recorded in ADR 0011; a MySQL 8.4.13 API/privilege spike is required
+      before implementation.
 - [ ] Implement gap-free handoff from full build to CDC.
-- [ ] Implement atomic publication with a DB commit/publication barrier when
-      immediate consistency is required.
-- [ ] Detect external SQL writers that can bypass the barrier; disable the
-      authoritative fast path when freshness cannot be proven.
+- [ ] Implement atomic publication; require writer quiescence or an external
+      barrier when immediate consistency is required (ADR 0011).
+- [ ] Add configuration and schema checks for binlog-bypassing writes; document
+      that complete detection is not possible (ADR 0011).
 - [ ] Disable the snapshot fast path on CDC lag, gap, schema change, or
       unsupported data, and return to the DB path.
 - [ ] Add generation/staleness metrics and readiness checks.
@@ -116,12 +131,14 @@ require the legal/license gate to pass before any binary or source release.
 
 - [ ] Add a signed-zone proof index, or keep signed zones `Unavailable` and
       document that limitation; do not serve unsigned proofs.
-- [ ] Wire the snapshot into the handler/SQL path and prove 0 RPC for an
-      explicitly published generation.
+- [x] Explicitly defer handler 0-RPC (ADR 0011); the handler remains the
+      authoritative MySQL path. Revisit with a new ADR after CDC, a signed proof
+      index, and benchmark evidence.
 - [ ] Add differential tests across publication boundaries and concurrent
       updates: no answer may mix facts from two generations.
-- [ ] Benchmark 0-RPC vs handler path and record CPU, memory, RPC/query, and
-      p50/p99/p999 without claiming production performance.
+- [ ] Benchmark snapshot-backed serving versus the handler path only if 0-RPC is
+      revisited; record CPU, memory, RPC/query, and p50/p99/p999 without claiming
+      production performance.
 - [ ] Document operator rollout, rollback, resync, and emergency DB fallback.
 
 ## M2: P6 production evidence
@@ -254,8 +271,10 @@ Do not announce an OSS release until all are true:
    release; the M3 gate remains open.
 2. Finish the OSS hygiene/CI items: first remote run of the expanded workflow,
    SBOM/provenance, and release automation.
-3. Record an ADR for the P5 online-signing key boundary, then implement the
-   smallest fail-closed key/cache slice.
-4. Record an ADR for P7 CDC/publication semantics before writing CDC code.
+3. Continue ADR 0010 after the key-bundle loader: build the per-generation
+   `SigningContext`, per-query signer, and bounded signature cache; keep
+   `OnlineSigning` disabled until the full slice is ready.
+4. Run the MySQL 8.4.13 binlog/GTID verification spike required by ADR 0011
+   before writing any CDC code.
 5. Schedule the Linux 10M/call-graph/sanitizer/soak runs once the above design
    decisions are stable.

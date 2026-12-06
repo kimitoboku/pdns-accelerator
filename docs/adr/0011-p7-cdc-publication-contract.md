@@ -1,0 +1,201 @@
+# ADR 0011: P7 snapshot, CDC, and publication contract
+
+Status: Accepted (contract defined; CDC and handler 0-RPC are not implemented).
+The current P7 serving path remains an explicit full-build snapshot only.
+
+## Context
+
+ADR 0009 implemented an immutable name index and explicit generation
+publication, but left the MySQL source, CDC/GTID handoff, publication barrier,
+external-writer detection, signed proof index, and handler 0-RPC open.
+
+The deployment model must be assumed:
+
+- MySQL is the source of truth and PowerDNS/Poweradmin are **uncooperative
+  external writers**. They will not update an accelerator-specific table or
+  call a publication hook.
+- The C++ handler is the authoritative MySQL read path for ordinary queries.
+- The handler protocol is optimized for bounded per-query facts, not bulk zone
+  export.
+- A 0-RPC index cannot provide per-query freshness when writers can commit at
+  any time.
+
+## Decision
+
+### 1. Component roles
+
+- Snapshot building and CDC are **control-plane** work. They must not turn the
+  SQL adapter into a production query fallback.
+- A full build uses a dedicated read-only MySQL connection with a consistent
+  snapshot. It does not use the per-query handler RPC for bulk export.
+- The CDC reader is a separate control-plane component from the serving path.
+  It may initially run in the `auth-server` process behind an explicit feature,
+  but it owns its own MySQL connection and never serves a query.
+- No PowerDNS table or schema is extended or modified. Publication metadata is
+  kept with the in-memory generation, not in a new SQL table.
+
+### 2. MySQL prerequisites and verification gate
+
+Required server configuration:
+
+- `log_bin = ON`
+- `binlog_format = ROW`
+- `binlog_row_image = FULL`
+- `gtid_mode = ON`
+- `enforce_gtid_consistency = ON`
+- binlog retention longer than the maximum rebuild + catch-up window
+
+A configuration mismatch disables CDC and the authoritative fast path. It must
+not silently degrade.
+
+Before any CDC code is written, run a MySQL 8.4.13 verification spike for the
+exact APIs and privileges. Candidates to verify, not to assume:
+
+- `SELECT @@GLOBAL.gtid_executed`
+- `SHOW BINARY LOG STATUS` (the 8.4 naming; `SHOW MASTER STATUS` is legacy)
+- replication/binlog-dump privileges and GTID auto-position
+- `mysqlbinlog` behavior with GTID sets, row images, and retention loss
+- whether generated columns such as ADR 0007 `records.name_reversed` appear in
+  row events and how they must be ignored or recomputed
+- DDL/query events that affect `domains` or `records`
+
+If the spike cannot establish these facts, CDC remains unimplemented and P7
+stays full-build only. Do not implement an unverified MySQL API by guessing.
+
+### 3. Snapshot anchoring
+
+1. Capture `P0 = @@GLOBAL.gtid_executed` on the dedicated connection.
+2. Open `REPEATABLE READ` with `CONSISTENT SNAPSHOT`.
+3. Build the snapshot from `domains` and `records` and record `P0`, build
+   start/end time, and a schema fingerprint.
+4. Start CDC from `P0`.
+
+`P0` may precede the snapshot read view, so some transactions can appear both in
+the snapshot and in the replay. This is acceptable only because replay is
+**ordered and idempotent**:
+
+- `binlog_format=ROW` with `binlog_row_image=FULL`;
+- events are applied by primary key as upsert/delete of the full row image;
+- no delta arithmetic, counters, or "apply once" assumptions;
+- transactions are applied atomically in commit order.
+
+If idempotent replay cannot be established for an event type, the generation is
+marked invalid and serving falls back.
+
+### 4. CDC rules
+
+- Apply only `domains` and `records` row changes, plus schema/config events used
+  for invalidation.
+- Group events by transaction; never publish between statements of one
+  transaction.
+- Track `applied_gtid`. A gap, unknown event, missing/expired binlog file,
+  checksum failure, parse failure, or reconnect beyond retention invalidates the
+  generation.
+- Any DDL affecting `domains`/`records`, or a schema-fingerprint mismatch,
+  invalidates the generation. There is no online schema migration.
+- Unsupported row shapes (unexpected columns, generated-column handling,
+  non-InnoDB storage, `sql_log_bin=0` writes) fail closed. Writes that bypass
+  the binlog are unsupported; configuration checks reduce the risk but are not a
+  complete detector.
+- External writers are allowed and captured through the binlog. They do not
+  participate in a barrier, which is why the freshness contract below is
+  limited.
+
+### 5. Publication
+
+- `Generation(u64)` stays a monotonic serving identifier. It is process-local
+  in v1; restart discards the snapshot and rebuilds.
+- Each published generation carries metadata: `generation`, `p0_gtid`,
+  `target_gtid`, `built_at`, and `schema_fingerprint`.
+- `target_gtid` is the current `@@GLOBAL.gtid_executed` captured when the
+  completed snapshot is offered for publication. Publication waits until CDC
+  covers it.
+- Publish only when:
+  - `applied_gtid` covers `target_gtid`;
+  - the schema fingerprint still matches;
+  - the generation is strictly newer than the current one;
+  - the snapshot build and CDC apply refer to the same zone schema.
+- The swap is atomic (`PublishedNameIndex::publish`). Readers see one
+  generation and must never combine facts from two generations.
+- On restart, resync by rebuilding. Do not reuse an in-memory or on-disk
+  snapshot without validating metadata and fingerprint.
+- A persisted snapshot, if added later, must reject stale, corrupt, or
+  fingerprint-mismatched generations.
+
+### 6. Freshness contract
+
+- A 0-RPC index cannot guarantee per-query freshness with uncooperative
+  external writers. This ADR does not claim it.
+- The fast path is **opt-in**. Operators must accept a documented staleness
+  window or control all writers.
+- A control-plane monitor compares current `gtid_executed` with `applied_gtid`
+  and reports lag in transactions and time. If lag exceeds the configured
+  threshold, CDC errors, or the monitor cannot read the position, the fast path
+  is disabled and queries go to the handler.
+- `IndexPolicy::Authoritative` is allowed only when one of these is true:
+  - all writers are quiesced/controlled; or
+  - an external barrier proves no writes beyond `target_gtid` for the lifetime
+    of the generation.
+- Otherwise the index may be used only in a mode that explicitly tolerates
+  stale hits; it must not be described as strongly consistent.
+- Readiness reports at least: `snapshot_generation`, `applied_gtid`, `lag`,
+  `index_policy`, `cdc_state`, and `schema_fingerprint`. A report must not
+  contain QNAME, RDATA, or credentials.
+
+### 7. Signed zones
+
+- A signed zone remains `IndexLookup::Unavailable` and falls back until a signed
+  proof index exists.
+- ADR 0010's `SigningContext` may later supply a signed generation, but no
+  signed fast path is accepted by this ADR.
+- Do not serve an unsigned or partially signed answer from the index.
+
+### 8. Handler 0-RPC
+
+- Handler 0-RPC is **explicitly not implemented**.
+- Reasons: no per-query freshness with external writers, no signed proof index,
+  no measured benefit, and no status/health contract for a serving generation.
+- The handler remains the authoritative MySQL read path. The index is an
+  optional accelerator with fallback.
+- Revisit only with a new ADR after CDC, a signed proof index, and benchmark
+  evidence exist. Do not describe the current P7 path as a 0-RPC production
+  path.
+
+### 9. Metrics and security
+
+- Counters: builds, successful/failed publications, CDC events, apply lag,
+  gaps, schema mismatches, fallback reason, memory, and generation age.
+- No QNAME, owner name, RDATA, key material, or SQL credentials in metrics or
+  logs.
+- Replication credentials are scoped to replication plus read access to the
+  PowerDNS schema; they are not superuser credentials.
+- Snapshot and CDC failures become fallback, not stale authoritative answers.
+
+## Verification plan
+
+- Unit/model tests for ordered idempotent row application and generation
+  metadata.
+- MySQL 8.4.13 integration: snapshot under concurrent writes, CDC catch-up,
+  no mixed-generation answer, gap/lag fallback, DDL invalidation, retention
+  loss, DB restart, and publisher restart/rebuild.
+- Differential: indexed answers versus the handler for positive, NODATA,
+  NXDOMAIN, ENT, wildcard, delegation, DS, DNAME, and signed-zone fallback;
+  normalize ordering only, not RCODE/AA/TC/negative TTL.
+- Freshness: lag threshold, monitor failure, and authoritative-policy gate.
+- Failure injection: CDC disconnect, malformed event, schema change, stale
+  generation publication, and memory/backpressure limits.
+
+## Consequences
+
+- P7 remains an opt-in full-build accelerator. No production freshness or
+  0-RPC claim is made.
+- CDC is blocked on a verified MySQL 8.4.13 spike and on operating ROW/FULL/GTID
+  binlogs.
+- The PowerDNS schema stays compatible; publication metadata is not persisted in
+  a new table.
+- A strict-consistency deployment requires writer cooperation or quiescence,
+  which PowerDNS/Poweradmin do not provide by default.
+- Rejected alternatives: a new PowerDNS publication/barrier table (schema
+  divergence), per-query GTID checks (defeats the fast path), assuming external
+  writers will call a hook, bulk zone export over the per-query handler
+  protocol, and persisting snapshots without fingerprint validation.
