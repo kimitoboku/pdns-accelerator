@@ -25,13 +25,19 @@ Not implemented or intentionally limited:
 ## DNSSEC
 
 - Presigned zones are served with selected RRSIG/NSEC/NSEC3 proofs.
-- Online signing, `cryptokeys` loading, signature cache, and rollover are **not
-  wired into serving**. `OnlineSigning` zones return `SERVFAIL` rather than
-  being served unsigned. ADR 0010 defines the key boundary: keys are loaded
-  out-of-band by the Rust control plane, no key material crosses the handler
-  protocol, and signing uses a full-build `SigningContext`. The key-bundle
-  loader, signing context, signer, cache, and rollover policy exist as library
-  modules with tests; engine/transport/server integration is pending.
+- Online signing is limited to the memory backend with
+  `--dnssec-key-bundle` and NSEC denial. Positive answers, DNSKEY/RRSIG/NSEC
+  queries at existing non-ENT names, NODATA, NXDOMAIN, wildcard cases, and DS
+  presence/absence at a cut are signed; handler/SQL signing, NSEC3 online
+  proofs, strict referral proofs, automatic rollover rebuilds, and independent
+  resolver conformance are not. An explicit NSEC query at an empty
+  non-terminal is an explicit `SERVFAIL`. Missing keys or unsupported cases
+  return `SERVFAIL` rather than being served unsigned.
+- ADR 0010 defines the key boundary: keys are loaded out-of-band by the Rust
+  control plane, no key material crosses the handler protocol, and signing uses
+  a per-zone `SigningContext`. The key-bundle loader, signing context, signer,
+  bounded cache, and rollover policy are wired for the memory slice; the cache
+  is cleared on key-set replacement.
 - Missing or insufficient proofs return `SERVFAIL`; this is deliberate.
 - NSEC3 Opt-Out and DS-absence fixtures are incomplete.
 - Independent validating-resolver conformance (BIND/Unbound/Knot) has not been

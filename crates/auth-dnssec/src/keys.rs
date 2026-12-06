@@ -259,7 +259,8 @@ fn load_key(key_path: &Path) -> Result<ParsedKey, KeyError> {
         key_id,
         message: "invalid DNSKEY file".into(),
     })?;
-    let owner = record.owner().clone();
+    let mut owner = record.owner().clone();
+    owner.make_canonical();
     let ttl = if record.ttl().as_secs() == 0 {
         Ttl::from_secs(DEFAULT_DNSKEY_TTL)
     } else {

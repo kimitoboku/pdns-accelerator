@@ -22,9 +22,10 @@ Implemented and locally verified:
   aggregate metrics, large-zone/matrix/evidence harnesses.
 - P5 presigned DNSSEC: RRSIG attachment, NSEC/NSEC3 proof selection, DO
   handling, fail-closed signed serving, SQL/C++ live signed differentials.
-  Online-signing key bundle loader (ADR 0010) validates Ed25519/ECDSA P-256
-  keys and builds the DNSKEY RRset; signing context/signer/serving remain
-  disabled.
+  A memory-only online-signing slice loads the ADR 0010 key bundle, builds the
+  signing context, serves positive/NSEC-negative answers through a bounded
+  signature cache, and stays `SERVFAIL` for handler/SQL, NSEC3 online proofs,
+  and strict delegation referrals.
 - P7 Name Index core: immutable full-build snapshot, reversed-label lookup,
   explicit generation publication, `IndexedStorage` fallback policies, and
   `auth-server --name-index` for the memory backend.
@@ -37,7 +38,8 @@ Implemented and locally verified:
 
 Not implemented or not yet evidenced:
 
-- Online DNSSEC signing/key loading/signature cache/rollover.
+- Online signing beyond the memory/NSEC slice: handler/SQL signing contexts,
+  NSEC3 online proofs, automatic rollover rebuilds, and resolver conformance.
 - MySQL CDC/GTID handoff, automatic publication barriers, and handler 0-RPC
   (0-RPC is explicitly deferred by ADR 0011).
 - PowerDNS call-graph profile, 10M-record run, cold/warm/full matrix,
@@ -74,19 +76,23 @@ require the legal/license gate to pass before any binary or source release.
 - [x] Parse PowerDNS `cryptokeys.content` (ISC private-key format) using the
       verified `domain` DNSSEC API; support only reviewed algorithms. ADR 0010
       limits v1 to ECDSAP256SHA256 and ED25519; the bundle loader validates and
-      builds the DNSKEY RRset. Serving remains disabled.
+      builds the DNSKEY RRset. Memory serving is wired; handler/SQL serving is
+      still disabled.
 - [x] Honour `cryptokeys.active`/`published`, key flags, algorithm, and zone
       binding; reject unsupported or inconsistent keys.
-- [ ] Implement bounded signature cache keyed by zone generation, key tag,
+- [x] Implement bounded signature cache keyed by zone generation, key tag,
       algorithm, RRset canonical bytes, inception, and expiration.
 - [ ] Implement the per-generation `SigningContext`, per-query signer, and
-      NSEC/NSEC3 proof source (ADR 0010).
+      NSEC/NSEC3 proof source (ADR 0010). The context, signer, and NSEC proofs
+      are wired for the memory backend; NSEC3 online proofs remain open.
 - [ ] Implement KSK/ZSK rollover and pre-publication/retirement behavior. The
-      loader already selects active SEP/non-SEP roles; timing/rebuild policy is
-      still open.
+      loader selects active SEP/non-SEP roles and key-set replacement clears the
+      cache; automatic timing/rebuild policy is still open.
 - [x] Define secret handling: no QNAME/RDATA/key logging, redacted errors,
       secrecy-backed key bytes, `0600` private files, and no symlinks.
-- [ ] Keep `OnlineSigning` fail-closed until all of the above exist.
+- [x] Keep `OnlineSigning` fail-closed: memory/NSEC serving is explicit via
+      `--dnssec-key-bundle`; missing keys, unsupported proofs, handler/SQL, and
+      all signing errors remain `SERVFAIL`.
 
 ### DNSSEC conformance
 
@@ -283,9 +289,9 @@ Do not announce an OSS release until all are true:
    release; the M3 gate remains open.
 2. Finish the OSS hygiene/CI items: first remote run of the expanded workflow,
    SBOM/provenance, and release automation.
-3. Continue ADR 0010 after the key-bundle loader: build the per-generation
-   `SigningContext`, per-query signer, and bounded signature cache; keep
-   `OnlineSigning` disabled until the full slice is ready.
+3. Continue ADR 0010 beyond the memory/NSEC slice: handler/SQL signing contexts,
+   NSEC3 online proofs, delegation-referral proofs, automatic rollover
+   rebuilds, and resolver conformance.
 4. Implement the full-build/CDC handoff per ADR 0011 using the verified
    8.4.13 spike; keep the fast path opt-in and 0-RPC deferred.
 5. Schedule the Linux 10M/call-graph/sanitizer/soak runs once the above design

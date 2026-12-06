@@ -5,11 +5,15 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use auth_dnssec::{
+    default_signature_validity, KeyBundle, OnlineSigningStorage, SigningService,
+    DEFAULT_ONLINE_SIGNING_GENERATION,
+};
 #[cfg(feature = "sql")]
 use auth_storage::sql::SqlStorage;
 use auth_storage::{
-    AuthoritativeStorage, MemoryStorage, MemoryZone, Name, QueryContext, ResolutionContext,
-    StorageError,
+    AuthoritativeStorage, DnssecMode, MemoryStorage, MemoryZoneBuilder, Name, QueryContext,
+    ResolutionContext, Rtype, StorageError, ZoneSnapshot,
 };
 use auth_transport::{serve_tcp, serve_udp, TransportPolicy};
 use clap::Parser;
@@ -20,6 +24,7 @@ use tracing_subscriber::EnvFilter;
 
 enum Backend {
     Memory(MemoryStorage),
+    Online(OnlineSigningStorage<MemoryStorage>),
     Indexed(IndexedStorage<MemoryStorage>),
     Handler(HandlerStorage),
     #[cfg(feature = "sql")]
@@ -33,6 +38,7 @@ impl AuthoritativeStorage for Backend {
     ) -> Result<ResolutionContext, StorageError> {
         match self {
             Backend::Memory(storage) => storage.resolve_context(query).await,
+            Backend::Online(storage) => storage.resolve_context(query).await,
             Backend::Indexed(storage) => storage.resolve_context(query).await,
             Backend::Handler(storage) => storage.resolve_context(query).await,
             #[cfg(feature = "sql")]
@@ -89,6 +95,10 @@ struct Args {
     /// Build a P7 immutable name index over the memory zone.
     #[arg(long, env = "AUTH_NAME_INDEX", default_value_t = false)]
     name_index: bool,
+
+    /// Online-signing key bundle directory (memory backend only).
+    #[arg(long, env = "AUTH_DNSSEC_KEY_BUNDLE")]
+    dnssec_key_bundle: Option<PathBuf>,
 }
 
 #[tokio::main]
@@ -100,7 +110,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .init();
 
     let args = Args::parse();
-    let origin = Name::from_str(&args.origin)?;
+    let mut origin = Name::from_str(&args.origin)?;
+    origin.make_canonical();
 
     if args.name_index && args.handler_socket.is_some() {
         return Err("--name-index currently requires the memory backend".into());
@@ -108,6 +119,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "sql")]
     if args.name_index && args.mysql_url.is_some() {
         return Err("--name-index currently requires the memory backend".into());
+    }
+    if args.dnssec_key_bundle.is_some() && args.handler_socket.is_some() {
+        return Err("--dnssec-key-bundle requires the memory backend".into());
+    }
+    #[cfg(feature = "sql")]
+    if args.dnssec_key_bundle.is_some() && args.mysql_url.is_some() {
+        return Err("--dnssec-key-bundle requires the memory backend".into());
+    }
+    if args.dnssec_key_bundle.is_some() && args.name_index {
+        return Err("--dnssec-key-bundle is not supported with --name-index yet".into());
     }
 
     let (backend, source) = if let Some(socket) = &args.handler_socket {
@@ -176,7 +197,42 @@ fn load_memory_backend(
         Some(path) => (std::fs::read_to_string(path)?, path.display().to_string()),
         None => (DEMO_ZONE.to_string(), "built-in demo zone".to_string()),
     };
-    let zone = MemoryZone::from_zonefile(args.zone_id, origin.clone(), &zone_text)?;
+
+    let mut builder = MemoryZoneBuilder::new(args.zone_id, origin.clone())?;
+    builder.insert_zonefile(&zone_text)?;
+    if args.dnssec_key_bundle.is_some() {
+        builder = builder.with_dnssec_mode(DnssecMode::OnlineSigning);
+    }
+    let zone = builder.build()?;
+
+    if let Some(dir) = &args.dnssec_key_bundle {
+        let snapshot = zone.snapshot();
+        if has_dnssec_material(&snapshot) {
+            return Err(
+                "online signing requires an unsigned zonefile (no DNSKEY/RRSIG/NSEC/NSEC3)".into(),
+            );
+        }
+        let bundle = KeyBundle::load(dir)?;
+        let keys = bundle.into_zone(origin).ok_or_else(|| {
+            format!(
+                "no online-signing key set for zone {origin} in {}",
+                dir.display()
+            )
+        })?;
+        let signing = SigningService::from_zone(
+            zone.context(),
+            &snapshot,
+            keys,
+            DEFAULT_ONLINE_SIGNING_GENERATION,
+            default_signature_validity(),
+        )?;
+        let storage = OnlineSigningStorage::new(MemoryStorage::new(vec![zone]), signing);
+        return Ok((
+            Backend::Online(storage),
+            format!("{source} + online signing (NSEC)"),
+        ));
+    }
+
     let storage = MemoryStorage::new(vec![zone]);
     if args.name_index {
         let snapshot = NameIndexSnapshot::from_memory_storage(Generation(1), &storage);
@@ -187,4 +243,195 @@ fn load_memory_backend(
         ));
     }
     Ok((Backend::Memory(storage), source))
+}
+
+fn has_dnssec_material(snapshot: &ZoneSnapshot) -> bool {
+    snapshot.iter_nodes().any(|(_, rrsets)| {
+        rrsets.iter().any(|rrset| {
+            matches!(
+                rrset.rtype(),
+                Rtype::DNSKEY | Rtype::RRSIG | Rtype::NSEC | Rtype::NSEC3 | Rtype::NSEC3PARAM
+            )
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use auth_storage::Ttl;
+    use auth_transport::handle_packet;
+    use domain::base::iana::{Class, Rcode};
+    use domain::base::{Message, MessageBuilder, Record};
+    use domain::crypto::sign::{generate, GenerateParams};
+    use domain::dnssec::common::display_as_bind;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    const ZONE: &str = r#"
+example.com.        3600 IN SOA ns1.example.com. hostmaster.example.com. 1 7200 3600 1209600 300
+example.com.        3600 IN NS  ns1.example.com.
+ns1.example.com.    3600 IN A   192.0.2.53
+www.example.com.     300 IN A   192.0.2.10
+"#;
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let path = std::env::temp_dir()
+                .join(format!("pdns-server-{tag}-{}-{nanos}", std::process::id()));
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[cfg(unix)]
+    fn write_file(path: &Path, text: &str, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::write(path, text).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[cfg(not(unix))]
+    fn write_file(path: &Path, text: &str, _mode: u32) {
+        fs::write(path, text).unwrap();
+    }
+
+    fn write_key(dir: &Path) {
+        let zone = Name::from_str("example.com.").unwrap();
+        let (secret, dnskey) = generate(&GenerateParams::Ed25519, 257).unwrap();
+        let mut private = String::new();
+        secret.format_as_bind(&mut private).unwrap();
+        let record = Record::new(zone, Class::IN, Ttl::from_secs(3600), dnskey);
+        let public = display_as_bind(&record).to_string();
+        write_file(&dir.join("1.key"), &public, 0o644);
+        write_file(&dir.join("1.private"), &private, 0o600);
+        write_file(
+            &dir.join("1.meta"),
+            "active=true\npublished=true\nttl=3600\n",
+            0o644,
+        );
+    }
+
+    fn args(zone_file: PathBuf, key_dir: PathBuf) -> Args {
+        Args {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            zone_file: Some(zone_file),
+            origin: "example.com.".to_string(),
+            zone_id: 1,
+            disable_tcp: true,
+            handler_socket: None,
+            #[cfg(feature = "sql")]
+            mysql_url: None,
+            name_index: false,
+            dnssec_key_bundle: Some(key_dir),
+        }
+    }
+
+    fn query(name: &str, rtype: Rtype, dnssec_ok: bool) -> Vec<u8> {
+        let mut builder = MessageBuilder::new_vec();
+        builder.header_mut().set_id(11);
+        builder.header_mut().set_rd(true);
+        let mut question = builder.question();
+        question
+            .push((&Name::from_str(name).unwrap(), rtype))
+            .unwrap();
+        let mut additional = question.additional();
+        additional
+            .opt(|opt| {
+                opt.set_udp_payload_size(1232);
+                opt.set_version(0);
+                opt.set_dnssec_ok(dnssec_ok);
+                Ok(())
+            })
+            .unwrap();
+        additional.finish()
+    }
+
+    async fn resolve(
+        backend: &Backend,
+        name: &str,
+        rtype: Rtype,
+        dnssec_ok: bool,
+    ) -> Message<Vec<u8>> {
+        let response = handle_packet(
+            backend,
+            &query(name, rtype, dnssec_ok),
+            false,
+            &TransportPolicy::default(),
+        )
+        .await
+        .expect("response");
+        Message::from_octets(response).unwrap()
+    }
+
+    fn answer_has(message: &Message<Vec<u8>>, rtype: Rtype) -> bool {
+        message
+            .answer()
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|record| record.rtype() == rtype)
+    }
+
+    #[tokio::test]
+    async fn memory_online_signing_server_smoke() {
+        let dir = TempDir::new("online");
+        let zone_path = dir.path().join("zone.txt");
+        fs::write(&zone_path, ZONE).unwrap();
+        let key_dir = dir.path().join("keys");
+        fs::create_dir_all(&key_dir).unwrap();
+        write_key(&key_dir);
+
+        let origin = Name::from_str("example.com.").unwrap();
+        let (backend, source) = load_memory_backend(&args(zone_path, key_dir), &origin).unwrap();
+        assert!(source.contains("online signing"));
+
+        let signed = resolve(&backend, "www.example.com.", Rtype::A, true).await;
+        assert_eq!(signed.header().rcode(), Rcode::NOERROR);
+        assert!(answer_has(&signed, Rtype::A));
+        assert!(answer_has(&signed, Rtype::RRSIG));
+
+        let unsigned = resolve(&backend, "www.example.com.", Rtype::A, false).await;
+        assert!(answer_has(&unsigned, Rtype::A));
+        assert!(!answer_has(&unsigned, Rtype::RRSIG));
+
+        let dnskey = resolve(&backend, "example.com.", Rtype::DNSKEY, true).await;
+        assert!(answer_has(&dnskey, Rtype::DNSKEY));
+        assert!(answer_has(&dnskey, Rtype::RRSIG));
+
+        let nxdomain = resolve(&backend, "missing.example.com.", Rtype::A, true).await;
+        assert_eq!(nxdomain.header().rcode(), Rcode::NXDOMAIN);
+        assert!(nxdomain
+            .authority()
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|record| record.rtype() == Rtype::NSEC));
+    }
+
+    #[test]
+    fn server_refuses_missing_online_signing_keys() {
+        let dir = TempDir::new("missing-keys");
+        let zone_path = dir.path().join("zone.txt");
+        fs::write(&zone_path, ZONE).unwrap();
+        let key_dir = dir.path().join("keys");
+        fs::create_dir_all(&key_dir).unwrap();
+
+        let origin = Name::from_str("example.com.").unwrap();
+        assert!(load_memory_backend(&args(zone_path, key_dir), &origin).is_err());
+    }
 }
