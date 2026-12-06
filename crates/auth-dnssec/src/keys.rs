@@ -211,6 +211,14 @@ impl KeyBundle {
         self.zones.get(apex)
     }
 
+    /// Take ownership of one zone's key set, if present.
+    ///
+    /// This is the ownership-transfer counterpart to [`KeyBundle::zone`] for
+    /// callers that build a [`crate::signing::SigningContext`].
+    pub fn into_zone(mut self, apex: &Name) -> Option<ZoneKeySet> {
+        self.zones.remove(apex)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.zones.is_empty()
     }

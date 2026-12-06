@@ -1,16 +1,24 @@
 //! DNSSEC serving support (P5).
 //!
 //! Presigned proof selection lives in `auth-storage`; this crate owns the
-//! serving-mode readiness policy shared by the data plane. Online signing is
-//! still rejected until key loading and a signature cache exist.
+//! serving-mode readiness policy shared by the data plane. Online signing core
+//! types (key loading, signing context, signer, denial-proof material) live in
+//! [`keys`] and [`signing`]. They are not wired into serving yet:
+//! `OnlineSigning` remains `SERVFAIL` until a signature cache and server
+//! integration exist.
 
 #![forbid(unsafe_code)]
 
 use auth_storage::{DnssecMode, MAX_NSEC3_ITERATIONS};
 
 pub mod keys;
+pub mod signing;
 
 pub use keys::{KeyBundle, KeyError, KeyInfo, ZoneKeySet};
+pub use signing::{
+    Nsec3Cover, Nsec3Match, Nsec3Params, Nsec3Proof, NsecProof, SignatureValidity, Signer,
+    SigningContext, SigningError,
+};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DnssecError {
