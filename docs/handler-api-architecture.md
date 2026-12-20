@@ -131,3 +131,66 @@ Main indexes:
 The handler database keeps the PowerDNS gmysql schema plus ADR 0007's generated
 `name_reversed` column and `domain_id_name_reversed` index. PowerDNS itself
 continues to use the same tables without depending on the generated column.
+
+## 4. Redundant topology with a MySQL primary and replica host
+
+This is a deployment topology for redundancy: Poweradmin and MySQL Primary
+remain on the management/writer host, while a MySQL Replica and
+`pdns-accelerator` run on a separate DNS-serving host. The replica-host handler
+reads its local read-only MySQL replica over a local UDS, so DNS serving does
+not need a cross-host MySQL connection.
+
+```mermaid
+flowchart TB
+    subgraph Clients["Clients"]
+        DNS["DNS clients<br/>UDP / TCP"]
+        Admin["Operator<br/>browser"]
+    end
+
+    subgraph PrimaryHost["Host A: Primary / management host"]
+        PA["Poweradmin<br/>web UI :8080"]
+        PDNS["PowerDNS 5.0.10<br/>gmysql authority<br/>DNS :5354 / API :8081"]
+        MYSQL_P[("MySQL Primary<br/>pdns + poweradmin DBs<br/>log_bin=ON / GTID / ROW")]
+    end
+
+    subgraph ReplicaHost["Host B: DNS read-replica host"]
+        MYSQL_R[("MySQL Replica<br/>read-only<br/>same pdns schema + ADR 0007")]
+        PLUGIN_R["C++ pdns_handler plugin<br/>inside replica mysqld<br/>worker THDs / snapshots"]
+        SOCK_R["UDS<br/>/run/pdns/handler.sock"]
+        AUTH_R["auth-server<br/>Handler API mode<br/>--handler-socket<br/>DNS :5356"]
+    end
+
+    Admin --> PA
+    PA -->|"SQL writes<br/>poweradmin DB + pdns DB"| MYSQL_P
+    PA -->|"PowerDNS REST API"| PDNS
+    PDNS -->|"gmysql reads/writes"| MYSQL_P
+
+    DNS --> PDNS
+    DNS --> AUTH_R
+
+    MYSQL_P -->|"MySQL replication<br/>binlog / GTID<br/>async or semi-sync"| MYSQL_R
+    AUTH_R -->|"handler-protocol<br/>RESOLVE_CONTEXT"| SOCK_R
+    SOCK_R --> PLUGIN_R
+    MYSQL_R --- PLUGIN_R
+    PLUGIN_R -->|"consistent-snapshot SELECTs<br/>domains / records"| MYSQL_R
+```
+
+Operational notes:
+
+- Poweradmin is the write/control plane and talks to MySQL Primary (and the
+  PowerDNS API). It does not need to connect to the replica host.
+- `pdns-accelerator` is not a MySQL replication daemon. Native MySQL replication
+  copies `domains`/`records` from Primary to Replica; the replica must have the
+  same schema (including ADR 0007's generated column/index) and the
+  `pdns_handler` plugin installed in its `mysqld`.
+- The replica is read-only for DNS serving. With asynchronous replication, the
+  replica can lag behind Primary; if strict read-after-write consistency is
+  required, use semi-synchronous replication or route reads to Primary.
+- If Host B fails, PowerDNS on Host A can continue serving. If Host A fails,
+  DNS queries can still be answered from Host B while the replica is available;
+  promoting the replica to a writable primary and redirecting Poweradmin is an
+  external/manual MySQL HA operation, not built into this repository.
+- The current compose stack is single-host and has no automatic failover. The
+  experimental `auth-server --cdc-url` mode (P7) is a different mechanism: it
+  tails the primary binlog into a process-local in-memory index with fallback,
+  not a native MySQL replica.

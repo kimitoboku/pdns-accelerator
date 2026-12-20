@@ -26,7 +26,7 @@ Current implementation architecture: `docs/architecture.md`
 ## Documentation
 
 - `docs/architecture.md` — implemented components and runtime flows.
-- `docs/handler-api-architecture.md` — Mermaid diagrams for Handler API, Poweradmin, and MySQL.
+- `docs/handler-api-architecture.md` — Mermaid diagrams for Handler API, Poweradmin, MySQL, and the primary/replica topology.
 - `docs/operations.md` — runtime modes, configuration, rollback, and failure behavior.
 - `docs/limitations.md` — experimental scope and known gaps.
 - `docs/benchmarking.md` — smoke/evidence/production distinctions and harnesses.
