@@ -1,0 +1,12 @@
+powerdns/pdns-auth-50:5.0.10: powerdns/pdns-auth-50:5.0.10 id=sha256:cdfeac364469d41adc908e20c605a544e97ed9bf1401735705671fc9456a29c7 created=2026-11-26T08:19:36.214775705Z
+pdns-accelerator-handler:latest: pdns-accelerator-handler:latest id=sha256:a40af1db3c944992072de58fbb44e6fc07fd6dc0a48254b4e80597c91ddba44c created=2026-12-20T14:29:37.064017354+09:00
+mysql:8.4.13: mysql:8.4.13 id=sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5 created=2026-12-02T20:11:43.076669126Z
+pdns-mysql-handler:8.4.13: pdns-mysql-handler:8.4.13 id=sha256:8c37a93cdf9165a7da546ffffc68053acc39558a6ac363fada630376c287b982 created=2026-12-06T14:34:29.818105132+09:00
+pdns-bench-dnsperf:24.04: pdns-bench-dnsperf:24.04 id=sha256:11a2c2a2b5598fb8a57c5a41cc0e9df2faadb87e24cda335b363686982b82d33 created=2026-12-06T14:30:10.899384775+09:00
+git-head: 6d4cd3a0bd7843ae664b448cf0808d8d83461452
+git-status: M crates/auth-transport/src/lib.rs
+ M docs/benchmarking.md
+ M tools/dnsperf_bench.py
+?? docs/profiling/results/20261220T052942Z/
+?? tools/gen_blog_dataset.py
+?? tools/run_blog_bench.py

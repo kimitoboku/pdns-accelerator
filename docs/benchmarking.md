@@ -23,6 +23,8 @@ or a stability guarantee.
 | `make evidence` | 5-rep large-zone + quick matrix + environment + SQL baseline | Writes a timestamped result directory |
 | `tools/gen_bench_dataset.py` | Generates multi-zone zonefiles, gmysql SQL, and NXDOMAIN query files | Fixture setup; not a loader for production data |
 | `tools/run_backend_bench.py` | Saturation comparison of PowerDNS, memory, name index, SQL reference, and handler | One host; no fixed-rate latency curve or 10M DNS-serving result |
+| `tools/gen_blog_dataset.py` | Generates the 1M-A + large-TXT fixture and query files for NXDOMAIN-ratio, Kaminsky-style, REFUSED/mixed, and TXT workloads | Fixture setup; not a production data loader |
+| `tools/run_blog_bench.py` | Runs PowerDNS, handler, and in-memory targets across the blog workload groups and writes raw dnsperf output plus summaries | One host, warm cache, closed-loop saturation measurements |
 | `cargo run -p p7-cdc --features sql --example snapshot_bench` | 1M/10M full-snapshot build duration and double-buffer RSS | Control-plane build only; not DNS serving |
 | `make soak` / `make soak-1h` | Chunked long-run harness | No soak result has been recorded |
 | `make fuzz-check` | Compiles the fuzz crate | Compile-only; needs cargo-fuzz/nightly for execution |
@@ -58,6 +60,13 @@ name-index paths reach roughly 28x PowerDNS gmysql at one zone / 1M records,
 while the memory path falls to ~6x at 1000 zones because its zone selection is
 linear; the name index stays flat. See
 `docs/profiling/p6-backend-benchmark.md`.
+
+`docs/profiling/results/20261220T052942Z/blog-benchmark/` adds a three-target
+(PowerDNS gmysql, C++ handler, in-memory) capture across an NXDOMAIN-ratio
+sweep, Kaminsky-style random-subdomain depths 1/4/8, REFUSED-only and mixed
+RCODE streams, and 256 B-16 KiB TXT over TCP. It contains 225 runs with 0
+SERVFAIL and 0 validation failures; the raw dnsperf output and aggregate
+tables are described in `docs/profiling/blog-workload-benchmark.md`.
 
 The captures do **not** show:
 
@@ -104,6 +113,27 @@ python3 tools/run_backend_bench.py \
 The runner creates `pdns_ref`, loads each dataset into the PowerDNS,
 reference, and handler MySQL schemas, and writes `summary.json`,
 `summary.csv`, `summary.md`, and per-run dnsperf output.
+
+Blog workload comparison (requires the tuned/pinned MySQL and handler
+containers and a `pdns-accelerator-handler:latest` image):
+
+```sh
+python3 tools/gen_blog_dataset.py \
+  --output /tmp/opencode/blog-bench/datasets/blog-1m \
+  --records 1000000 --query-lines 1000000 \
+  --txt-names 1024 --txt-sizes 256,1024,4096,16384
+
+python3 tools/run_blog_bench.py \
+  --output /tmp/opencode/blog-bench/results \
+  --dataset-root /tmp/opencode/blog-bench/datasets \
+  --dataset blog-1m --duration 5 --repetitions 5 \
+  --server-cores 5-9 --loader-cores 0-4,10-19
+```
+
+The runner reloads the fixture into the PowerDNS and handler MySQL schemas,
+starts `powerdns`, `handler`, and `memory` targets one at a time with TCP
+enabled, verifies positive/NXDOMAIN/REFUSED/TXT samples, and retains raw
+dnsperf output and per-run JSON.
 
 Never quote a `make bench` number as a production result. Update
 `docs/profiling/p6-hardening.md` and `docs/TODO.md` when a deferred measurement

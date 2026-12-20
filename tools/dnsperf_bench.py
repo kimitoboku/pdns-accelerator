@@ -37,12 +37,25 @@ def utc_timestamp() -> str:
 
 def parse_histogram(lines: list[str]) -> list[tuple[float, int]]:
     buckets: list[tuple[float, int]] = []
+    collecting = False
     for line in lines:
+        stripped = line.strip()
+        if "Latency bucket (s):" in stripped:
+            if "answer count" in stripped:
+                collecting = True
+                continue
+            if collecting:
+                break
+        if not collecting:
+            continue
+        if not stripped:
+            break
         match = HISTOGRAM_RE.match(line)
-        if match:
-            low = float(match.group(1))
-            high = float(match.group(2))
-            buckets.append(((low + high) / 2.0, int(match.group(3))))
+        if not match:
+            break
+        low = float(match.group(1))
+        high = float(match.group(2))
+        buckets.append(((low + high) / 2.0, int(match.group(3))))
     return buckets
 
 

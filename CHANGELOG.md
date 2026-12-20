@@ -71,8 +71,17 @@ pre-release and does not yet have production support.
   gaps, and serving.
 - 1M/10M full-snapshot build measurement (`p7-cdc` `snapshot_bench` example)
   and the `docs/profiling/p7-snapshot-rebuild.md` evidence record.
+- Blog workload benchmark harness (`tools/gen_blog_dataset.py`,
+  `tools/run_blog_bench.py`) covering NXDOMAIN ratios, Kaminsky-style random
+  subdomains, REFUSED/mixed RCODE streams, and large TXT over TCP, with the
+  captured results in `docs/profiling/blog-workload-benchmark.md`.
 
 ### Changed
+
+- TCP responses now write the two-byte length prefix and DNS payload in one
+  `write_all` and set `TCP_NODELAY` on accepted connections, avoiding
+  Nagle/delayed-ACK stalls on small TCP responses (for example large-TXT
+  benchmarks that previously inverted as payload size grew).
 
 - Fixed `--disable-tcp` so the UDP listener remains active instead of exiting
   immediately with the placeholder TCP task.

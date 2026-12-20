@@ -418,6 +418,9 @@ pub async fn serve_tcp<S: AuthoritativeStorage + 'static>(
 ) -> std::io::Result<()> {
     loop {
         let (stream, _peer) = listener.accept().await?;
+        // DNS TCP is a request/response protocol; avoid Nagle delaying small
+        // framed writes behind the two-byte length prefix.
+        let _ = stream.set_nodelay(true);
         let storage = Arc::clone(&storage);
         let policy = policy.clone();
         tokio::spawn(async move {
@@ -457,8 +460,10 @@ async fn handle_tcp_connection<S: AuthoritativeStorage>(
         let len = u16::try_from(response.len()).map_err(|_| {
             std::io::Error::new(std::io::ErrorKind::InvalidData, "tcp response too large")
         })?;
-        stream.write_all(&len.to_be_bytes()).await?;
-        stream.write_all(&response).await?;
+        let mut frame = Vec::with_capacity(2 + response.len());
+        frame.extend_from_slice(&len.to_be_bytes());
+        frame.extend_from_slice(&response);
+        stream.write_all(&frame).await?;
     }
 }
 
@@ -596,6 +601,35 @@ big.example.com. 300 IN TXT "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
         let response = Message::from_octets(response).unwrap();
         assert!(!response.header().tc());
         assert_eq!(response.header_counts().ancount(), 8);
+    }
+
+    #[tokio::test]
+    async fn tcp_connection_answers_multiple_queries() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let task = tokio::spawn(serve_tcp(
+            Arc::new(storage()),
+            listener,
+            TransportPolicy::default(),
+        ));
+        let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        for (name, expected) in [
+            ("www.example.com.", Rcode::NOERROR),
+            ("missing.example.com.", Rcode::NXDOMAIN),
+        ] {
+            let packet = query(name, Rtype::A, 77, None);
+            let mut frame = Vec::with_capacity(2 + packet.len());
+            frame.extend_from_slice(&u16::try_from(packet.len()).unwrap().to_be_bytes());
+            frame.extend_from_slice(&packet);
+            stream.write_all(&frame).await.unwrap();
+            let mut len = [0u8; 2];
+            stream.read_exact(&mut len).await.unwrap();
+            let mut response = vec![0u8; usize::from(u16::from_be_bytes(len))];
+            stream.read_exact(&mut response).await.unwrap();
+            let response = Message::from_octets(response).unwrap();
+            assert_eq!(response.header().rcode(), expected);
+        }
+        task.abort();
     }
 
     #[tokio::test]

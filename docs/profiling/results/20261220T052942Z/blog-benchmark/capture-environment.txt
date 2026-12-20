@@ -1,0 +1,285 @@
+
+== captured_at_utc ==
+2026-12-20T05:29:45Z
+
+== uname ==
+Linux sparkunn 7.0.0-1027-nvidia #28~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec  3 01:49:45 UTC 2 aarch64 aarch64 aarch64 GNU/Linux
+
+== cargo ==
+cargo 1.95.0 (f2d3ce0bd 2026-03-21)
+
+== rustc ==
+rustc 1.95.0 (59807616e 2026-04-14)
+
+== docker_version ==
+Client: Docker Engine - Community
+ Version:           29.6.2
+ API version:       1.55
+ Go version:        go1.26.5
+ Git commit:        dfc4efb
+ Built:             Thu Jul 16 16:13:09 2026
+ OS/Arch:           linux/arm64
+ Context:           default
+
+Server: Docker Engine - Community
+ Engine:
+  Version:          29.6.2
+  API version:      1.55 (minimum version 1.40)
+  Go version:       go1.26.5
+  Git commit:       3d80467
+  Built:            Thu Jul 16 16:13:09 2026
+  OS/Arch:          linux/arm64
+  Experimental:     false
+ containerd:
+  Version:          v2.2.5
+  GitCommit:        e53c7c1516c3b2bff98eb76f1f4117477e6f4e66
+ runc:
+  Version:          1.3.6
+  GitCommit:        v1.3.6-0-g491b69ba
+ docker-init:
+  Version:          0.19.0
+  GitCommit:        de40ad0
+
+== docker_compose_version ==
+Docker Compose version v5.2.0
+
+== compose_images ==
+pdns-accelerator-handler:latest id=sha256:a40af1db3c944992072de58fbb44e6fc07fd6dc0a48254b4e80597c91ddba44c created=2026-12-20T14:29:37.064017354+09:00
+
+pdns-accelerator-pdns-accelerator: not present locally
+mysql:8.4 id=sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac created=2026-12-14T22:12:23.55551877Z
+powerdns/pdns-auth-50:5.0.10 id=sha256:cdfeac364469d41adc908e20c605a544e97ed9bf1401735705671fc9456a29c7 created=2026-11-26T08:19:36.214775705Z
+
+poweradmin/poweradmin:4.5.1: not present locally
+pdns-mysql-handler:8.4.13 id=sha256:8c37a93cdf9165a7da546ffffc68053acc39558a6ac363fada630376c287b982 created=2026-12-06T14:34:29.818105132+09:00
+
+== compose_ps ==
+NAME                 IMAGE                       COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+pdns-mysql           mysql:8.4.13                "docker-entrypoint.s…"   mysql           26 minutes ago   Up 26 minutes (healthy)   0.0.0.0:3306->3306/tcp, [::]:3306->3306/tcp, 33060/tcp
+pdns-mysql-handler   pdns-mysql-handler:8.4.13   "docker-entrypoint.s…"   mysql-handler   26 minutes ago   Up 26 minutes (healthy)   3306/tcp, 33060/tcp
+
+-- docker ps (all) --
+pdns-mysql	mysql:8.4.13	Up 26 minutes (healthy)	0.0.0.0:3306->3306/tcp, [::]:3306->3306/tcp, 33060/tcp
+pdns-mysql-handler	pdns-mysql-handler:8.4.13	Up 26 minutes (healthy)	3306/tcp, 33060/tcp
+
+== mysql_versions ==
+pdns-mysql: mysql  Ver 8.4.13 for Linux on aarch64 (MySQL Community Server - GPL)
+pdns-mysql-handler: mysql  Ver 8.4.13 for Linux on aarch64 (MySQL Community Server - GPL)
+
+== compose_config (redacted) ==
+name: pdns-accelerator
+services:
+  mysql:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    container_name: pdns-mysql
+    environment:
+      MYSQL_DATABASE: pdns
+      MYSQL_PASSWORD: REDACTED
+      MYSQL_ROOT_PASSWORD: REDACTED
+      MYSQL_USER: pdns
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent
+      timeout: 3s
+      interval: 5s
+      retries: 40
+    image: mysql:8.4
+    networks:
+      default: null
+    ports:
+      - mode: ingress
+        target: 3306
+        published: "3306"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/deploy/mysql/init
+        target: /docker-entrypoint-initdb.d
+        read_only: true
+        bind: {}
+      - type: volume
+        source: pdns-mysql-data
+        target: /var/lib/mysql
+        volume: {}
+  mysql-handler:
+    profiles:
+      - handler
+    build:
+      context: /home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator
+      dockerfile: mysql-plugin/adapter/Dockerfile
+      args:
+        MYSQL_VERSION: 8.4.13
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    container_name: pdns-mysql-handler
+    environment:
+      MYSQL_DATABASE: pdns
+      MYSQL_PASSWORD: REDACTED
+      MYSQL_ROOT_PASSWORD: REDACTED
+      MYSQL_USER: pdns
+      PDNS_HANDLER_CONNECTIONS: "32"
+      PDNS_HANDLER_QUEUE: "256"
+      PDNS_HANDLER_SOCKET: /run/pdns/handler.sock
+      PDNS_HANDLER_STATS_INTERVAL: "0"
+      PDNS_HANDLER_TEST_DELAY_AFTER_DOMAINS_MS: "0"
+      PDNS_HANDLER_WORKERS: "8"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent
+      timeout: 3s
+      interval: 5s
+      retries: 40
+    image: pdns-mysql-handler:8.4.13
+    networks:
+      default: null
+    volumes:
+      - type: volume
+        source: pdns-handler-mysql-data
+        target: /var/lib/mysql
+        volume: {}
+      - type: volume
+        source: pdns-handler-socket
+        target: /run/pdns
+        volume: {}
+  pdns-accelerator:
+    build:
+      context: /home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator
+      dockerfile: deploy/Dockerfile.auth
+      args:
+        AUTH_FEATURES: sql
+    command:
+      - --listen
+      - 0.0.0.0:53
+      - --mysql-url
+      - mysql://REDACTED@mysql:3306/pdns
+    container_name: pdns-accelerator
+    depends_on:
+      mysql:
+        condition: service_healthy
+        required: true
+    environment:
+      RUST_LOG: info
+    networks:
+      default: null
+    ports:
+      - mode: ingress
+        target: 53
+        published: "5355"
+        protocol: udp
+      - mode: ingress
+        target: 53
+        published: "5355"
+        protocol: tcp
+  pdns-accelerator-handler:
+    profiles:
+      - handler
+    build:
+      context: /home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator
+      dockerfile: deploy/Dockerfile.auth
+      args:
+        AUTH_FEATURES: sql
+    command:
+      - --listen
+      - 0.0.0.0:53
+      - --handler-socket
+      - /run/pdns/handler.sock
+    container_name: pdns-accelerator-handler
+    depends_on:
+      mysql-handler:
+        condition: service_healthy
+        required: true
+    environment:
+      RUST_LOG: info
+    image: pdns-accelerator-handler:latest
+    networks:
+      default: null
+    ports:
+      - mode: ingress
+        target: 53
+        published: "5356"
+        protocol: udp
+      - mode: ingress
+        target: 53
+        published: "5356"
+        protocol: tcp
+    volumes:
+      - type: volume
+        source: pdns-handler-socket
+        target: /run/pdns
+        read_only: true
+        volume: {}
+  poweradmin:
+    container_name: poweradmin
+    depends_on:
+      mysql:
+        condition: service_healthy
+        required: true
+      powerdns:
+        condition: service_started
+        required: true
+    environment:
+      DB_HOST: mysql
+      DB_NAME: poweradmin
+      DB_PASS: REDACTED
+      DB_PORT: "3306"
+      DB_TYPE: mysql
+      DB_USER: poweradmin
+      DB_WAIT_TIMEOUT: "60"
+      DNS_HOSTMASTER: hostmaster.example.com
+      DNS_NS1: ns1.example.com
+      DNS_NS2: ns2.example.com
+      PA_ADMIN_PASSWORD: REDACTED
+      PA_CREATE_ADMIN: "true"
+      PA_DNS_BACKEND: sql
+      PA_PDNS_API_KEY: REDACTED
+      PA_PDNS_API_URL: http://powerdns:8081
+      PA_PDNS_DB_NAME: pdns
+    image: poweradmin/poweradmin:4.5.1
+    networks:
+      default: null
+    ports:
+      - mode: ingress
+        target: 80
+        published: "8080"
+        protocol: tcp
+  powerdns:
+    container_name: pdns-auth
+    depends_on:
+      mysql:
+        condition: service_healthy
+        required: true
+    environment:
+      PDNS_AUTH_API_KEY: REDACTED
+    image: powerdns/pdns-auth-50:5.0.10
+    networks:
+      default: null
+    ports:
+      - mode: ingress
+        target: 53
+        published: "5354"
+        protocol: udp
+      - mode: ingress
+        target: 53
+        published: "5354"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /home/kimitoboku/dev/src/github.com/kimitoboku/pdns-accelerator/deploy/pdns/pdns.conf
+        target: /etc/powerdns/pdns.conf
+        read_only: true
+        bind: {}
+networks:
+  default:
+    name: pdns-accelerator_default
+volumes:
+  pdns-handler-mysql-data:
+    name: pdns-accelerator_pdns-handler-mysql-data
+  pdns-handler-socket:
+    name: pdns-handler-socket
+  pdns-mysql-data:
+    name: pdns-accelerator_pdns-mysql-data

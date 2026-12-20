@@ -1,0 +1,259 @@
+{
+  "base_records": 1000000,
+  "domain_id_base": 1000,
+  "profiles": {
+    "kaminsky": {
+      "1": {
+        "expected_rcode": "NXDOMAIN",
+        "label_depth": 1,
+        "label_length": 8,
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/kaminsky-depth-1.txt",
+        "requested_ratio": 1.0
+      },
+      "4": {
+        "expected_rcode": "NXDOMAIN",
+        "label_depth": 4,
+        "label_length": 8,
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/kaminsky-depth-4.txt",
+        "requested_ratio": 1.0
+      },
+      "8": {
+        "expected_rcode": "NXDOMAIN",
+        "label_depth": 8,
+        "label_length": 8,
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/kaminsky-depth-8.txt",
+        "requested_ratio": 1.0
+      }
+    },
+    "large_txt": {
+      "1024": {
+        "expected_rcode": "NOERROR",
+        "lines": 100000,
+        "names_per_size": 1024,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-1024.txt",
+        "qtype": "TXT",
+        "size": 1024
+      },
+      "16384": {
+        "expected_rcode": "NOERROR",
+        "lines": 100000,
+        "names_per_size": 1024,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-16384.txt",
+        "qtype": "TXT",
+        "size": 16384
+      },
+      "256": {
+        "expected_rcode": "NOERROR",
+        "lines": 100000,
+        "names_per_size": 1024,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-256.txt",
+        "qtype": "TXT",
+        "size": 256
+      },
+      "4096": {
+        "expected_rcode": "NOERROR",
+        "lines": 100000,
+        "names_per_size": 1024,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-4096.txt",
+        "qtype": "TXT",
+        "size": 4096
+      }
+    },
+    "nx_ratio": {
+      "0.0": {
+        "actual_negative": 0,
+        "actual_positive": 1000000,
+        "actual_ratio": 0.0,
+        "expected_rcodes": {
+          "NOERROR": 1000000,
+          "NXDOMAIN": 0
+        },
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.00.txt",
+        "requested_ratio": 0.0
+      },
+      "0.25": {
+        "actual_negative": 249749,
+        "actual_positive": 750251,
+        "actual_ratio": 0.249749,
+        "expected_rcodes": {
+          "NOERROR": 750251,
+          "NXDOMAIN": 249749
+        },
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.25.txt",
+        "requested_ratio": 0.25
+      },
+      "0.5": {
+        "actual_negative": 498858,
+        "actual_positive": 501142,
+        "actual_ratio": 0.498858,
+        "expected_rcodes": {
+          "NOERROR": 501142,
+          "NXDOMAIN": 498858
+        },
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.50.txt",
+        "requested_ratio": 0.5
+      },
+      "0.75": {
+        "actual_negative": 749820,
+        "actual_positive": 250180,
+        "actual_ratio": 0.74982,
+        "expected_rcodes": {
+          "NOERROR": 250180,
+          "NXDOMAIN": 749820
+        },
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.75.txt",
+        "requested_ratio": 0.75
+      },
+      "1.0": {
+        "actual_negative": 1000000,
+        "actual_positive": 0,
+        "actual_ratio": 1.0,
+        "expected_rcodes": {
+          "NOERROR": 0,
+          "NXDOMAIN": 1000000
+        },
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-1.00.txt",
+        "requested_ratio": 1.0
+      }
+    },
+    "refused": {
+      "mixed-pos25-nx25-refused50": {
+        "expected_rcodes": {
+          "NOERROR": 250000,
+          "NXDOMAIN": 250000,
+          "REFUSED": 500000
+        },
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/mixed-pos25-nx25-refused50.txt"
+      },
+      "nx50-refused50": {
+        "expected_rcodes": {
+          "NOERROR": 0,
+          "NXDOMAIN": 500000,
+          "REFUSED": 500000
+        },
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/nx50-refused50.txt"
+      },
+      "refused-only": {
+        "expected_rcode": "REFUSED",
+        "lines": 1000000,
+        "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/refused-only.txt"
+      }
+    }
+  },
+  "queries": {
+    "0.0": {
+      "actual_negative": 0,
+      "actual_positive": 1000000,
+      "actual_ratio": 0.0,
+      "expected_rcodes": {
+        "NOERROR": 1000000,
+        "NXDOMAIN": 0
+      },
+      "lines": 1000000,
+      "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.00.txt",
+      "requested_ratio": 0.0
+    },
+    "0.25": {
+      "actual_negative": 249749,
+      "actual_positive": 750251,
+      "actual_ratio": 0.249749,
+      "expected_rcodes": {
+        "NOERROR": 750251,
+        "NXDOMAIN": 249749
+      },
+      "lines": 1000000,
+      "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.25.txt",
+      "requested_ratio": 0.25
+    },
+    "0.5": {
+      "actual_negative": 498858,
+      "actual_positive": 501142,
+      "actual_ratio": 0.498858,
+      "expected_rcodes": {
+        "NOERROR": 501142,
+        "NXDOMAIN": 498858
+      },
+      "lines": 1000000,
+      "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.50.txt",
+      "requested_ratio": 0.5
+    },
+    "0.75": {
+      "actual_negative": 749820,
+      "actual_positive": 250180,
+      "actual_ratio": 0.74982,
+      "expected_rcodes": {
+        "NOERROR": 250180,
+        "NXDOMAIN": 749820
+      },
+      "lines": 1000000,
+      "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.75.txt",
+      "requested_ratio": 0.75
+    },
+    "1.0": {
+      "actual_negative": 1000000,
+      "actual_positive": 0,
+      "actual_ratio": 1.0,
+      "expected_rcodes": {
+        "NOERROR": 0,
+        "NXDOMAIN": 1000000
+      },
+      "lines": 1000000,
+      "path": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-1.00.txt",
+      "requested_ratio": 1.0
+    }
+  },
+  "record_width": 6,
+  "records_per_zone": 1000000,
+  "samples": {
+    "negative": [
+      "xqpzxexbw3x6w111m6h8f.z0000.bench.example."
+    ],
+    "positive": [
+      "r000000.z0000.bench.example.",
+      "r999999.z0000.bench.example."
+    ],
+    "refused": [
+      "x2ej952juac68gshzsx4f.not-hosted.example."
+    ],
+    "txt": {
+      "1024": [
+        "t1024-0000.z0000.bench.example."
+      ],
+      "16384": [
+        "t16384-0000.z0000.bench.example."
+      ],
+      "256": [
+        "t256-0000.z0000.bench.example."
+      ],
+      "4096": [
+        "t4096-0000.z0000.bench.example."
+      ]
+    }
+  },
+  "schema": "blog-workload-v1",
+  "seed": 20261220,
+  "total_records": 1004096,
+  "ttl": 300,
+  "txt": {
+    "names_per_size": 1024,
+    "sizes": [
+      256,
+      1024,
+      4096,
+      16384
+    ]
+  },
+  "txt_records": 4096,
+  "zone": "z0000.bench.example",
+  "zones": 1
+}

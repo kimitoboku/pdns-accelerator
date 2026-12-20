@@ -1,0 +1,501 @@
+$ docker run --rm --network host --cpuset-cpus 0-4,10-19 -v /tmp/opencode/blog-bench/datasets/blog-1m/queries:/data:ro pdns-bench-dnsperf:24.04 -s 127.0.0.1 -p 5354 -d /data/refused-only.txt -c 16 -T 8 -q 512 -t 5.0 -l 5.0 -O latency-histogram
+DNS Performance Testing Tool
+Version 2.14.0
+
+[Status] Command line: dnsperf -s 127.0.0.1 -p 5354 -d /data/refused-only.txt -c 16 -T 8 -q 512 -t 5.0 -l 5.0 -O latency-histogram
+[Status] Sending queries (to 127.0.0.1:5354)
+[Status] Started at: Sun Dec 20 05:33:49 2026
+[Status] Stopping after 5.000000 seconds
+[Timeout] Query timed out: msg id 164
+[Timeout] Query timed out: msg id 238
+[Timeout] Query timed out: msg id 240
+[Timeout] Query timed out: msg id 242
+[Timeout] Query timed out: msg id 265
+[Timeout] Query timed out: msg id 270
+[Timeout] Query timed out: msg id 272
+[Timeout] Query timed out: msg id 274
+[Timeout] Query timed out: msg id 276
+[Timeout] Query timed out: msg id 278
+[Timeout] Query timed out: msg id 280
+[Timeout] Query timed out: msg id 282
+[Timeout] Query timed out: msg id 284
+[Timeout] Query timed out: msg id 286
+[Timeout] Query timed out: msg id 166
+[Timeout] Query timed out: msg id 288
+[Timeout] Query timed out: msg id 168
+[Timeout] Query timed out: msg id 245
+[Timeout] Query timed out: msg id 290
+[Timeout] Query timed out: msg id 247
+[Timeout] Query timed out: msg id 247
+[Timeout] Query timed out: msg id 248
+[Timeout] Query timed out: msg id 249
+[Timeout] Query timed out: msg id 251
+[Timeout] Query timed out: msg id 253
+[Timeout] Query timed out: msg id 244
+[Timeout] Query timed out: msg id 292
+[Timeout] Query timed out: msg id 249
+[Timeout] Query timed out: msg id 294
+[Timeout] Query timed out: msg id 246
+[Timeout] Query timed out: msg id 296
+[Timeout] Query timed out: msg id 267
+[Timeout] Query timed out: msg id 298
+[Timeout] Query timed out: msg id 269
+[Timeout] Query timed out: msg id 271
+[Timeout] Query timed out: msg id 273
+[Timeout] Query timed out: msg id 275
+[Timeout] Query timed out: msg id 250
+[Timeout] Query timed out: msg id 170
+[Timeout] Query timed out: msg id 248
+[Timeout] Query timed out: msg id 250
+[Timeout] Query timed out: msg id 252
+[Timeout] Query timed out: msg id 300
+[Timeout] Query timed out: msg id 254
+[Timeout] Query timed out: msg id 256
+[Timeout] Query timed out: msg id 255
+[Timeout] Query timed out: msg id 258
+[Timeout] Query timed out: msg id 302
+[Timeout] Query timed out: msg id 260
+[Timeout] Query timed out: msg id 251
+[Timeout] Query timed out: msg id 257
+[Timeout] Query timed out: msg id 277
+[Timeout] Query timed out: msg id 279
+[Timeout] Query timed out: msg id 262
+[Timeout] Query timed out: msg id 264
+[Timeout] Query timed out: msg id 259
+[Timeout] Query timed out: msg id 252
+[Timeout] Query timed out: msg id 253
+[Timeout] Query timed out: msg id 266
+[Timeout] Query timed out: msg id 304
+[Timeout] Query timed out: msg id 281
+[Timeout] Query timed out: msg id 254
+[Timeout] Query timed out: msg id 283
+[Timeout] Query timed out: msg id 261
+[Timeout] Query timed out: msg id 285
+[Timeout] Query timed out: msg id 306
+[Timeout] Query timed out: msg id 263
+[Timeout] Query timed out: msg id 265
+[Timeout] Query timed out: msg id 287
+[Timeout] Query timed out: msg id 255
+[Timeout] Query timed out: msg id 268
+[Timeout] Query timed out: msg id 270
+[Timeout] Query timed out: msg id 289
+[Timeout] Query timed out: msg id 308
+[Timeout] Query timed out: msg id 291
+[Timeout] Query timed out: msg id 256
+[Timeout] Query timed out: msg id 310
+[Timeout] Query timed out: msg id 293
+[Timeout] Query timed out: msg id 295
+[Timeout] Query timed out: msg id 267
+[Timeout] Query timed out: msg id 269
+[Timeout] Query timed out: msg id 271
+[Timeout] Query timed out: msg id 272
+[Timeout] Query timed out: msg id 273
+[Timeout] Query timed out: msg id 297
+[Timeout] Query timed out: msg id 275
+[Timeout] Query timed out: msg id 172
+[Timeout] Query timed out: msg id 277
+[Timeout] Query timed out: msg id 279
+[Timeout] Query timed out: msg id 299
+[Timeout] Query timed out: msg id 301
+[Timeout] Query timed out: msg id 303
+[Timeout] Query timed out: msg id 305
+[Timeout] Query timed out: msg id 307
+[Timeout] Query timed out: msg id 312
+[Timeout] Query timed out: msg id 309
+[Timeout] Query timed out: msg id 311
+[Timeout] Query timed out: msg id 313
+[Timeout] Query timed out: msg id 257
+[Timeout] Query timed out: msg id 274
+[Timeout] Query timed out: msg id 315
+[Timeout] Query timed out: msg id 317
+[Timeout] Query timed out: msg id 314
+[Timeout] Query timed out: msg id 319
+[Timeout] Query timed out: msg id 174
+[Timeout] Query timed out: msg id 281
+[Timeout] Query timed out: msg id 176
+[Timeout] Query timed out: msg id 178
+[Timeout] Query timed out: msg id 180
+[Timeout] Query timed out: msg id 276
+[Timeout] Query timed out: msg id 278
+[Timeout] Query timed out: msg id 316
+[Timeout] Query timed out: msg id 182
+[Timeout] Query timed out: msg id 283
+[Timeout] Query timed out: msg id 285
+[Timeout] Query timed out: msg id 321
+[Timeout] Query timed out: msg id 287
+[Timeout] Query timed out: msg id 289
+[Timeout] Query timed out: msg id 323
+[Timeout] Query timed out: msg id 325
+[Timeout] Query timed out: msg id 327
+[Timeout] Query timed out: msg id 291
+[Timeout] Query timed out: msg id 184
+[Timeout] Query timed out: msg id 280
+[Timeout] Query timed out: msg id 186
+[Timeout] Query timed out: msg id 188
+[Timeout] Query timed out: msg id 293
+[Timeout] Query timed out: msg id 190
+[Timeout] Query timed out: msg id 192
+[Timeout] Query timed out: msg id 194
+[Timeout] Query timed out: msg id 295
+[Timeout] Query timed out: msg id 196
+[Timeout] Query timed out: msg id 282
+[Timeout] Query timed out: msg id 198
+[Timeout] Query timed out: msg id 200
+[Timeout] Query timed out: msg id 202
+[Timeout] Query timed out: msg id 204
+[Timeout] Query timed out: msg id 206
+[Timeout] Query timed out: msg id 208
+[Timeout] Query timed out: msg id 210
+[Timeout] Query timed out: msg id 212
+[Timeout] Query timed out: msg id 258
+[Timeout] Query timed out: msg id 318
+[Timeout] Query timed out: msg id 259
+[Timeout] Query timed out: msg id 297
+[Timeout] Query timed out: msg id 260
+[Timeout] Query timed out: msg id 284
+[Timeout] Query timed out: msg id 286
+[Timeout] Query timed out: msg id 261
+[Timeout] Query timed out: msg id 320
+[Timeout] Query timed out: msg id 214
+[Timeout] Query timed out: msg id 262
+[Timeout] Query timed out: msg id 299
+[Timeout] Query timed out: msg id 263
+[Timeout] Query timed out: msg id 264
+[Timeout] Query timed out: msg id 301
+[Timeout] Query timed out: msg id 288
+[Timeout] Query timed out: msg id 303
+[Timeout] Query timed out: msg id 265
+[Timeout] Query timed out: msg id 216
+[Timeout] Query timed out: msg id 322
+[Timeout] Query timed out: msg id 305
+[Timeout] Query timed out: msg id 290
+[Timeout] Query timed out: msg id 218
+[Timeout] Query timed out: msg id 329
+[Timeout] Query timed out: msg id 307
+[Timeout] Query timed out: msg id 266
+[Timeout] Query timed out: msg id 267
+[Timeout] Query timed out: msg id 292
+[Timeout] Query timed out: msg id 268
+[Timeout] Query timed out: msg id 269
+[Timeout] Query timed out: msg id 294
+[Timeout] Query timed out: msg id 324
+[Timeout] Query timed out: msg id 220
+[Timeout] Query timed out: msg id 326
+[Timeout] Query timed out: msg id 296
+[Timeout] Query timed out: msg id 270
+[Timeout] Query timed out: msg id 271
+[Timeout] Query timed out: msg id 298
+[Timeout] Query timed out: msg id 309
+[Timeout] Query timed out: msg id 328
+[Timeout] Query timed out: msg id 311
+[Timeout] Query timed out: msg id 300
+[Timeout] Query timed out: msg id 302
+[Timeout] Query timed out: msg id 313
+[Timeout] Query timed out: msg id 330
+[Timeout] Query timed out: msg id 272
+[Timeout] Query timed out: msg id 315
+[Timeout] Query timed out: msg id 304
+[Timeout] Query timed out: msg id 332
+[Timeout] Query timed out: msg id 300
+[Timeout] Query timed out: msg id 453
+[Timeout] Query timed out: msg id 361
+[Timeout] Query timed out: msg id 475
+[Timeout] Query timed out: msg id 746
+[Timeout] Query timed out: msg id 527
+[Timeout] Query timed out: msg id 528
+[Timeout] Query timed out: msg id 538
+[Timeout] Query timed out: msg id 677
+[Timeout] Query timed out: msg id 3780
+[Timeout] Query timed out: msg id 3782
+[Timeout] Query timed out: msg id 8628
+[Timeout] Query timed out: msg id 6773
+[Timeout] Query timed out: msg id 10388
+[Timeout] Query timed out: msg id 43498
+[Timeout] Query timed out: msg id 43500
+[Timeout] Query timed out: msg id 45140
+[Timeout] Query timed out: msg id 11849
+[Timeout] Query timed out: msg id 10771
+[Timeout] Query timed out: msg id 35539
+[Status] Testing complete (time limit)
+
+Statistics:
+
+  Queries sent:         3551486
+  Queries completed:    3551276 (99.99%)
+  Queries lost:         210 (0.01%)
+
+  Response codes:       REFUSED 3551276 (100.00%)
+  Average packet size:  request 58, response 58
+  Run time (s):         5.000524
+  Queries per second:   710180.773055
+
+  Average Latency (s):  0.000414 (min 0.000008, max 0.006698)
+  Latency StdDev (s):   0.000372
+  Latency bucket (s):   answer count
+  0.000008 - 0.000008:  2
+  0.000009 - 0.000009:  35
+  0.000010 - 0.000010:  148
+  0.000011 - 0.000011:  412
+  0.000012 - 0.000012:  953
+  0.000013 - 0.000013:  1856
+  0.000014 - 0.000014:  2792
+  0.000015 - 0.000015:  3895
+  0.000016 - 0.000016:  5215
+  0.000017 - 0.000017:  6710
+  0.000018 - 0.000018:  7957
+  0.000019 - 0.000019:  8719
+  0.000020 - 0.000020:  9267
+  0.000021 - 0.000021:  9396
+  0.000022 - 0.000022:  9258
+  0.000023 - 0.000023:  9185
+  0.000024 - 0.000024:  9135
+  0.000025 - 0.000025:  9286
+  0.000026 - 0.000026:  9280
+  0.000027 - 0.000027:  9173
+  0.000028 - 0.000028:  9168
+  0.000029 - 0.000029:  9435
+  0.000030 - 0.000030:  9323
+  0.000031 - 0.000031:  9251
+  0.000032 - 0.000032:  9342
+  0.000033 - 0.000033:  9378
+  0.000034 - 0.000034:  9484
+  0.000035 - 0.000035:  9383
+  0.000036 - 0.000036:  9655
+  0.000037 - 0.000037:  9606
+  0.000038 - 0.000038:  9601
+  0.000039 - 0.000039:  9534
+  0.000040 - 0.000040:  9465
+  0.000041 - 0.000041:  9701
+  0.000042 - 0.000042:  9627
+  0.000043 - 0.000043:  9746
+  0.000044 - 0.000044:  9885
+  0.000045 - 0.000045:  9789
+  0.000046 - 0.000046:  9720
+  0.000047 - 0.000047:  9787
+  0.000048 - 0.000048:  9942
+  0.000049 - 0.000049:  9603
+  0.000050 - 0.000050:  9791
+  0.000051 - 0.000051:  9717
+  0.000052 - 0.000052:  9657
+  0.000053 - 0.000053:  9668
+  0.000054 - 0.000054:  9784
+  0.000055 - 0.000055:  9800
+  0.000056 - 0.000056:  9725
+  0.000057 - 0.000057:  9720
+  0.000058 - 0.000058:  9647
+  0.000059 - 0.000059:  9758
+  0.000060 - 0.000060:  9602
+  0.000061 - 0.000061:  9539
+  0.000062 - 0.000062:  9490
+  0.000063 - 0.000063:  9338
+  0.000064 - 0.000065:  19184
+  0.000066 - 0.000067:  18695
+  0.000068 - 0.000069:  18760
+  0.000070 - 0.000071:  18600
+  0.000072 - 0.000073:  18404
+  0.000074 - 0.000075:  18458
+  0.000076 - 0.000077:  18311
+  0.000078 - 0.000079:  17961
+  0.000080 - 0.000081:  17748
+  0.000082 - 0.000083:  17244
+  0.000084 - 0.000085:  17516
+  0.000086 - 0.000087:  17094
+  0.000088 - 0.000089:  17447
+  0.000090 - 0.000091:  16930
+  0.000092 - 0.000093:  16750
+  0.000094 - 0.000095:  16778
+  0.000096 - 0.000097:  16493
+  0.000098 - 0.000099:  16367
+  0.000100 - 0.000101:  15939
+  0.000102 - 0.000103:  15910
+  0.000104 - 0.000105:  15759
+  0.000106 - 0.000107:  15592
+  0.000108 - 0.000109:  15415
+  0.000110 - 0.000111:  15234
+  0.000112 - 0.000113:  15307
+  0.000114 - 0.000115:  15062
+  0.000116 - 0.000117:  14868
+  0.000118 - 0.000119:  14776
+  0.000120 - 0.000121:  14566
+  0.000122 - 0.000123:  14444
+  0.000124 - 0.000125:  14454
+  0.000126 - 0.000127:  14405
+  0.000128 - 0.000131:  28332
+  0.000132 - 0.000135:  27878
+  0.000136 - 0.000139:  27476
+  0.000140 - 0.000143:  26501
+  0.000144 - 0.000147:  25913
+  0.000148 - 0.000151:  25202
+  0.000152 - 0.000155:  24522
+  0.000156 - 0.000159:  24034
+  0.000160 - 0.000163:  23880
+  0.000164 - 0.000167:  22980
+  0.000168 - 0.000171:  22481
+  0.000172 - 0.000175:  22000
+  0.000176 - 0.000179:  21544
+  0.000180 - 0.000183:  21016
+  0.000184 - 0.000187:  20765
+  0.000188 - 0.000191:  20231
+  0.000192 - 0.000195:  19747
+  0.000196 - 0.000199:  19357
+  0.000200 - 0.000203:  18893
+  0.000204 - 0.000207:  18871
+  0.000208 - 0.000211:  18277
+  0.000212 - 0.000215:  18057
+  0.000216 - 0.000219:  17456
+  0.000220 - 0.000223:  17298
+  0.000224 - 0.000227:  16952
+  0.000228 - 0.000231:  16576
+  0.000232 - 0.000235:  16555
+  0.000236 - 0.000239:  16154
+  0.000240 - 0.000243:  15825
+  0.000244 - 0.000247:  15773
+  0.000248 - 0.000251:  15654
+  0.000252 - 0.000255:  15163
+  0.000256 - 0.000263:  29794
+  0.000264 - 0.000271:  29092
+  0.000272 - 0.000279:  28313
+  0.000280 - 0.000287:  27719
+  0.000288 - 0.000295:  26963
+  0.000296 - 0.000303:  26484
+  0.000304 - 0.000311:  25771
+  0.000312 - 0.000319:  25898
+  0.000320 - 0.000327:  25107
+  0.000328 - 0.000335:  24794
+  0.000336 - 0.000343:  24528
+  0.000344 - 0.000351:  23888
+  0.000352 - 0.000359:  23478
+  0.000360 - 0.000367:  23385
+  0.000368 - 0.000375:  22995
+  0.000376 - 0.000383:  22333
+  0.000384 - 0.000391:  22135
+  0.000392 - 0.000399:  21994
+  0.000400 - 0.000407:  21406
+  0.000408 - 0.000415:  21263
+  0.000416 - 0.000423:  20913
+  0.000424 - 0.000431:  20600
+  0.000432 - 0.000439:  20532
+  0.000440 - 0.000447:  20103
+  0.000448 - 0.000455:  19872
+  0.000456 - 0.000463:  19513
+  0.000464 - 0.000471:  19401
+  0.000472 - 0.000479:  19111
+  0.000480 - 0.000487:  18683
+  0.000488 - 0.000495:  18390
+  0.000496 - 0.000503:  18027
+  0.000504 - 0.000511:  17914
+  0.000512 - 0.000527:  35163
+  0.000528 - 0.000543:  33997
+  0.000544 - 0.000559:  32787
+  0.000560 - 0.000575:  31663
+  0.000576 - 0.000591:  30537
+  0.000592 - 0.000607:  29604
+  0.000608 - 0.000623:  28976
+  0.000624 - 0.000639:  29194
+  0.000640 - 0.000655:  29908
+  0.000656 - 0.000671:  31908
+  0.000672 - 0.000687:  33571
+  0.000688 - 0.000703:  34151
+  0.000704 - 0.000719:  34784
+  0.000720 - 0.000735:  35264
+  0.000736 - 0.000751:  34555
+  0.000752 - 0.000767:  33537
+  0.000768 - 0.000783:  32277
+  0.000784 - 0.000799:  31717
+  0.000800 - 0.000815:  31117
+  0.000816 - 0.000831:  30189
+  0.000832 - 0.000847:  29472
+  0.000848 - 0.000863:  28852
+  0.000864 - 0.000879:  27819
+  0.000880 - 0.000895:  26950
+  0.000896 - 0.000911:  25975
+  0.000912 - 0.000927:  24412
+  0.000928 - 0.000943:  22551
+  0.000944 - 0.000959:  20961
+  0.000960 - 0.000975:  18906
+  0.000976 - 0.000991:  17036
+  0.000992 - 0.001007:  15183
+  0.001008 - 0.001023:  13665
+  0.001024 - 0.001055:  23685
+  0.001056 - 0.001087:  20766
+  0.001088 - 0.001119:  19102
+  0.001120 - 0.001151:  17989
+  0.001152 - 0.001183:  16886
+  0.001184 - 0.001215:  15747
+  0.001216 - 0.001247:  14777
+  0.001248 - 0.001279:  13762
+  0.001280 - 0.001311:  12688
+  0.001312 - 0.001343:  11842
+  0.001344 - 0.001375:  10871
+  0.001376 - 0.001407:  9916
+  0.001408 - 0.001439:  9201
+  0.001440 - 0.001471:  8378
+  0.001472 - 0.001503:  7602
+  0.001504 - 0.001535:  6812
+  0.001536 - 0.001567:  5960
+  0.001568 - 0.001599:  5142
+  0.001600 - 0.001631:  4460
+  0.001632 - 0.001663:  3706
+  0.001664 - 0.001695:  3010
+  0.001696 - 0.001727:  2392
+  0.001728 - 0.001759:  1858
+  0.001760 - 0.001791:  1378
+  0.001792 - 0.001823:  985
+  0.001824 - 0.001855:  720
+  0.001856 - 0.001887:  440
+  0.001888 - 0.001919:  365
+  0.001920 - 0.001951:  289
+  0.001952 - 0.001983:  241
+  0.001984 - 0.002015:  190
+  0.002016 - 0.002047:  197
+  0.002048 - 0.002111:  312
+  0.002112 - 0.002175:  250
+  0.002176 - 0.002239:  207
+  0.002240 - 0.002303:  193
+  0.002304 - 0.002367:  161
+  0.002368 - 0.002431:  146
+  0.002432 - 0.002495:  126
+  0.002496 - 0.002559:  111
+  0.002560 - 0.002623:  96
+  0.002624 - 0.002687:  88
+  0.002688 - 0.002751:  69
+  0.002752 - 0.002815:  57
+  0.002816 - 0.002879:  67
+  0.002880 - 0.002943:  68
+  0.002944 - 0.003007:  82
+  0.003008 - 0.003071:  80
+  0.003072 - 0.003135:  76
+  0.003136 - 0.003199:  63
+  0.003200 - 0.003263:  57
+  0.003264 - 0.003327:  41
+  0.003328 - 0.003391:  36
+  0.003392 - 0.003455:  33
+  0.003456 - 0.003519:  25
+  0.003520 - 0.003583:  20
+  0.003584 - 0.003647:  11
+  0.003648 - 0.003711:  15
+  0.003712 - 0.003775:  12
+  0.003776 - 0.003839:  13
+  0.003840 - 0.003903:  9
+  0.003904 - 0.003967:  10
+  0.003968 - 0.004031:  12
+  0.004032 - 0.004095:  10
+  0.004096 - 0.004223:  19
+  0.004224 - 0.004351:  18
+  0.004352 - 0.004479:  19
+  0.004480 - 0.004607:  18
+  0.004608 - 0.004735:  16
+  0.004736 - 0.004863:  8
+  0.004864 - 0.004991:  1
+  0.004992 - 0.005119:  2
+  0.005248 - 0.005375:  1
+  0.005376 - 0.005503:  1
+  0.005504 - 0.005631:  1
+  0.005632 - 0.005759:  1
+  0.005888 - 0.006015:  2
+  0.006016 - 0.006143:  1
+  0.006144 - 0.006271:  1
+  0.006272 - 0.006399:  2
+  0.006400 - 0.006527:  1
+  0.006656 - 0.006783:  2
+

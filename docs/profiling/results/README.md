@@ -39,6 +39,15 @@ the SQL reference adapter, and the C++ handler. It covers 1-1000 zones,
 10M-record or production-capacity result. See
 `docs/profiling/p6-backend-benchmark.md`.
 
+The `20261220T052942Z/blog-benchmark/` directory is a three-target
+(PowerDNS 5.0.10 gmysql, C++ MySQL handler, and in-memory auth-server)
+comparison over one 1M-A-record zone plus large TXT fixtures. It covers the
+NXDOMAIN-ratio sweep, Kaminsky-style random-subdomain depths 1/4/8,
+REFUSED-only and mixed RCODE workloads, and 256 B-16 KiB TXT responses over
+TCP: 225 dnsperf runs with 0 SERVFAIL and 0 validation failures. It is local
+closed-loop evidence, not a production capacity result. See
+`docs/profiling/blog-workload-benchmark.md`.
+
 ## What this is (and is not)
 
 The data is **fixture-local smoke and large-zone evidence** gathered against the

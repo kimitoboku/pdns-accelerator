@@ -1,0 +1,1513 @@
+{
+  "arguments": {
+    "clients": 8,
+    "dataset": "blog-1m",
+    "dataset_root": "/tmp/opencode/blog-bench/datasets",
+    "dry_run": false,
+    "duration": 5.0,
+    "handler_connections": 32,
+    "loader_cores": "0-4,10-19",
+    "output": "docs/profiling/results/20261220T052942Z/blog-benchmark",
+    "outstanding": 128,
+    "pdns_image": "powerdns/pdns-auth-50:5.0.10",
+    "powerdns_clients": 16,
+    "powerdns_outstanding": 512,
+    "powerdns_threads": 8,
+    "repetitions": 5,
+    "rust_image": "pdns-accelerator-handler:latest",
+    "server_cores": "5-9",
+    "skip_load": false,
+    "targets": [
+      "powerdns",
+      "handler",
+      "memory"
+    ],
+    "threads": 4,
+    "warmup": 2.0
+  },
+  "conditions": [
+    {
+      "condition": "nx-000",
+      "expected_rcodes": {
+        "NOERROR": 1.0,
+        "NXDOMAIN": 0.0
+      },
+      "extra": {
+        "ratio": 0.0
+      },
+      "label": "0% NXDOMAIN",
+      "pattern": "nx_ratio",
+      "pattern_title": "NXDOMAIN ratio sweep",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.00.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "nx-025",
+      "expected_rcodes": {
+        "NOERROR": 0.750251,
+        "NXDOMAIN": 0.249749
+      },
+      "extra": {
+        "ratio": 0.25
+      },
+      "label": "25% NXDOMAIN",
+      "pattern": "nx_ratio",
+      "pattern_title": "NXDOMAIN ratio sweep",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.25.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "nx-050",
+      "expected_rcodes": {
+        "NOERROR": 0.501142,
+        "NXDOMAIN": 0.498858
+      },
+      "extra": {
+        "ratio": 0.5
+      },
+      "label": "50% NXDOMAIN",
+      "pattern": "nx_ratio",
+      "pattern_title": "NXDOMAIN ratio sweep",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.50.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "nx-075",
+      "expected_rcodes": {
+        "NOERROR": 0.25018,
+        "NXDOMAIN": 0.74982
+      },
+      "extra": {
+        "ratio": 0.75
+      },
+      "label": "75% NXDOMAIN",
+      "pattern": "nx_ratio",
+      "pattern_title": "NXDOMAIN ratio sweep",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-0.75.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "nx-100",
+      "expected_rcodes": {
+        "NOERROR": 0.0,
+        "NXDOMAIN": 1.0
+      },
+      "extra": {
+        "ratio": 1.0
+      },
+      "label": "100% NXDOMAIN",
+      "pattern": "nx_ratio",
+      "pattern_title": "NXDOMAIN ratio sweep",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/ratio-1.00.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "kaminsky-depth-1",
+      "expected_rcodes": {
+        "NXDOMAIN": 1.0
+      },
+      "extra": {
+        "label_depth": 1
+      },
+      "label": "label depth 1",
+      "pattern": "kaminsky",
+      "pattern_title": "Kaminsky-style random subdomains",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/kaminsky-depth-1.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "kaminsky-depth-4",
+      "expected_rcodes": {
+        "NXDOMAIN": 1.0
+      },
+      "extra": {
+        "label_depth": 4
+      },
+      "label": "label depth 4",
+      "pattern": "kaminsky",
+      "pattern_title": "Kaminsky-style random subdomains",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/kaminsky-depth-4.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "kaminsky-depth-8",
+      "expected_rcodes": {
+        "NXDOMAIN": 1.0
+      },
+      "extra": {
+        "label_depth": 8
+      },
+      "label": "label depth 8",
+      "pattern": "kaminsky",
+      "pattern_title": "Kaminsky-style random subdomains",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/kaminsky-depth-8.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "refused-only",
+      "expected_rcodes": {
+        "REFUSED": 1.0
+      },
+      "extra": {},
+      "label": "100% REFUSED",
+      "pattern": "refused",
+      "pattern_title": "REFUSED and mixed RCODE workloads",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/refused-only.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "nx50-refused50",
+      "expected_rcodes": {
+        "NOERROR": 0.0,
+        "NXDOMAIN": 0.5,
+        "REFUSED": 0.5
+      },
+      "extra": {},
+      "label": "50% NXDOMAIN / 50% REFUSED",
+      "pattern": "refused",
+      "pattern_title": "REFUSED and mixed RCODE workloads",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/nx50-refused50.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "mixed-pos25-nx25-refused50",
+      "expected_rcodes": {
+        "NOERROR": 0.25,
+        "NXDOMAIN": 0.25,
+        "REFUSED": 0.5
+      },
+      "extra": {},
+      "label": "25% NOERROR / 25% NXDOMAIN / 50% REFUSED",
+      "pattern": "refused",
+      "pattern_title": "REFUSED and mixed RCODE workloads",
+      "qtype": "A",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/mixed-pos25-nx25-refused50.txt",
+      "transport": "udp"
+    },
+    {
+      "condition": "txt-256",
+      "expected_rcodes": {
+        "NOERROR": 1.0
+      },
+      "extra": {
+        "txt_size": 256
+      },
+      "label": "256 B TXT",
+      "pattern": "large_txt",
+      "pattern_title": "Large TXT responses (TCP)",
+      "qtype": "TXT",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-256.txt",
+      "transport": "tcp"
+    },
+    {
+      "condition": "txt-1024",
+      "expected_rcodes": {
+        "NOERROR": 1.0
+      },
+      "extra": {
+        "txt_size": 1024
+      },
+      "label": "1024 B TXT",
+      "pattern": "large_txt",
+      "pattern_title": "Large TXT responses (TCP)",
+      "qtype": "TXT",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-1024.txt",
+      "transport": "tcp"
+    },
+    {
+      "condition": "txt-4096",
+      "expected_rcodes": {
+        "NOERROR": 1.0
+      },
+      "extra": {
+        "txt_size": 4096
+      },
+      "label": "4096 B TXT",
+      "pattern": "large_txt",
+      "pattern_title": "Large TXT responses (TCP)",
+      "qtype": "TXT",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-4096.txt",
+      "transport": "tcp"
+    },
+    {
+      "condition": "txt-16384",
+      "expected_rcodes": {
+        "NOERROR": 1.0
+      },
+      "extra": {
+        "txt_size": 16384
+      },
+      "label": "16384 B TXT",
+      "pattern": "large_txt",
+      "pattern_title": "Large TXT responses (TCP)",
+      "qtype": "TXT",
+      "query_file": "/tmp/opencode/blog-bench/datasets/blog-1m/queries/txt-16384.txt",
+      "transport": "tcp"
+    }
+  ],
+  "failures": [],
+  "generated_at": "2026-12-20T05:50:13Z",
+  "summary": [
+    {
+      "avg_latency_ms_median": 1.118,
+      "completed": 2743880,
+      "condition": "kaminsky-depth-1",
+      "condition_label": "label depth 1",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.499,
+      "p95_ms_median": 4.16,
+      "p999_ms_median": 11.136,
+      "p99_ms_median": 7.104,
+      "pattern": "kaminsky",
+      "qps_max": 110084.717,
+      "qps_median": 109907.739,
+      "qps_min": 109040.671,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 2743880
+      },
+      "repetitions": 5,
+      "response_bytes_median": 154,
+      "response_mib_s_median": 16.142,
+      "sent": 2743880,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.22,
+      "completed": 13849929,
+      "condition": "kaminsky-depth-1",
+      "condition_label": "label depth 1",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.222,
+      "p95_ms_median": 0.254,
+      "p999_ms_median": 0.444,
+      "p99_ms_median": 0.284,
+      "pattern": "kaminsky",
+      "qps_max": 557966.947,
+      "qps_median": 556883.213,
+      "qps_min": 548307.126,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 13849929
+      },
+      "repetitions": 5,
+      "response_bytes_median": 154,
+      "response_mib_s_median": 81.787,
+      "sent": 13849929,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 29.296,
+      "completed": 439087,
+      "condition": "kaminsky-depth-1",
+      "condition_label": "label depth 1",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 12.415,
+      "p95_ms_median": 107.519,
+      "p999_ms_median": 186.368,
+      "p99_ms_median": 153.6,
+      "pattern": "kaminsky",
+      "qps_max": 17535.821,
+      "qps_median": 17350.618,
+      "qps_min": 17302.893,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 439087
+      },
+      "repetitions": 5,
+      "response_bytes_median": 97,
+      "response_mib_s_median": 1.605,
+      "sent": 439087,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.473,
+      "completed": 2079714,
+      "condition": "kaminsky-depth-4",
+      "condition_label": "label depth 4",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.568,
+      "p95_ms_median": 5.696,
+      "p999_ms_median": 16.64,
+      "p99_ms_median": 10.368,
+      "pattern": "kaminsky",
+      "qps_max": 83842.382,
+      "qps_median": 83181.22,
+      "qps_min": 82614.307,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 2079714
+      },
+      "repetitions": 5,
+      "response_bytes_median": 181,
+      "response_mib_s_median": 14.358,
+      "sent": 2079714,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.3,
+      "completed": 10373012,
+      "condition": "kaminsky-depth-4",
+      "condition_label": "label depth 4",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.299,
+      "p95_ms_median": 0.396,
+      "p999_ms_median": 0.775,
+      "p99_ms_median": 0.476,
+      "pattern": "kaminsky",
+      "qps_max": 421010.844,
+      "qps_median": 413791.476,
+      "qps_min": 411007.137,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 10373012
+      },
+      "repetitions": 5,
+      "response_bytes_median": 181,
+      "response_mib_s_median": 71.427,
+      "sent": 10373012,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 87.99,
+      "completed": 146682,
+      "condition": "kaminsky-depth-4",
+      "condition_label": "label depth 4",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 46.592,
+      "p95_ms_median": 290.815,
+      "p999_ms_median": 471.039,
+      "p99_ms_median": 380.927,
+      "pattern": "kaminsky",
+      "qps_max": 5720.009,
+      "qps_median": 5714.262,
+      "qps_min": 5674.451,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 146682
+      },
+      "repetitions": 5,
+      "response_bytes_median": 124,
+      "response_mib_s_median": 0.676,
+      "sent": 146682,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 2.028,
+      "completed": 1520055,
+      "condition": "kaminsky-depth-8",
+      "condition_label": "label depth 8",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 1.04,
+      "p95_ms_median": 6.847,
+      "p999_ms_median": 18.175,
+      "p99_ms_median": 11.904,
+      "pattern": "kaminsky",
+      "qps_max": 60948.666,
+      "qps_median": 60768.412,
+      "qps_min": 60529.497,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 1520055
+      },
+      "repetitions": 5,
+      "response_bytes_median": 217,
+      "response_mib_s_median": 12.576,
+      "sent": 1520055,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.451,
+      "completed": 6974806,
+      "condition": "kaminsky-depth-8",
+      "condition_label": "label depth 8",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.451,
+      "p95_ms_median": 0.648,
+      "p999_ms_median": 1.168,
+      "p99_ms_median": 0.775,
+      "pattern": "kaminsky",
+      "qps_max": 280702.6,
+      "qps_median": 278395.648,
+      "qps_min": 278007.035,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 6974806
+      },
+      "repetitions": 5,
+      "response_bytes_median": 217,
+      "response_mib_s_median": 57.613,
+      "sent": 6974806,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 165.175,
+      "completed": 78929,
+      "condition": "kaminsky-depth-8",
+      "condition_label": "label depth 8",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 137.215,
+      "p95_ms_median": 405.504,
+      "p999_ms_median": 614.399,
+      "p99_ms_median": 548.863,
+      "pattern": "kaminsky",
+      "qps_max": 3031.921,
+      "qps_median": 3013.054,
+      "qps_min": 2998.406,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 78929
+      },
+      "repetitions": 5,
+      "response_bytes_median": 160,
+      "response_mib_s_median": 0.46,
+      "sent": 78929,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.65,
+      "completed": 1856744,
+      "condition": "txt-1024",
+      "condition_label": "1024 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 1.648,
+      "p95_ms_median": 2.975,
+      "p999_ms_median": 3.744,
+      "p99_ms_median": 3.295,
+      "pattern": "large_txt",
+      "qps_max": 74465.741,
+      "qps_median": 74274.582,
+      "qps_min": 73967.147,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 1856744
+      },
+      "repetitions": 5,
+      "response_bytes_median": 1119,
+      "response_mib_s_median": 79.263,
+      "sent": 1856744,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.203,
+      "completed": 13384501,
+      "condition": "txt-1024",
+      "condition_label": "1024 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.153,
+      "p95_ms_median": 0.568,
+      "p999_ms_median": 1.168,
+      "p99_ms_median": 0.839,
+      "pattern": "large_txt",
+      "qps_max": 550083.484,
+      "qps_median": 535915.049,
+      "qps_min": 522518.788,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 13384501
+      },
+      "repetitions": 5,
+      "response_bytes_median": 1119,
+      "response_mib_s_median": 571.908,
+      "sent": 13384501,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 290.722,
+      "completed": 45495,
+      "condition": "txt-1024",
+      "condition_label": "1024 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 243.712,
+      "p95_ms_median": 729.087,
+      "p999_ms_median": 1064.96,
+      "p99_ms_median": 876.543,
+      "pattern": "large_txt",
+      "qps_max": 1884.743,
+      "qps_median": 1731.026,
+      "qps_min": 1627.147,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 45495
+      },
+      "repetitions": 5,
+      "response_bytes_median": 1089,
+      "response_mib_s_median": 1.798,
+      "sent": 45495,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 4.289,
+      "completed": 730572,
+      "condition": "txt-16384",
+      "condition_label": "16384 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 4.287,
+      "p95_ms_median": 7.744,
+      "p999_ms_median": 9.344,
+      "p99_ms_median": 8.575,
+      "pattern": "large_txt",
+      "qps_max": 29220.329,
+      "qps_median": 29185.263,
+      "qps_min": 29165.901,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 730572
+      },
+      "repetitions": 5,
+      "response_bytes_median": 16541,
+      "response_mib_s_median": 460.39,
+      "sent": 730572,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.281,
+      "completed": 9835607,
+      "condition": "txt-16384",
+      "condition_label": "16384 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.217,
+      "p95_ms_median": 0.759,
+      "p999_ms_median": 1.551,
+      "p99_ms_median": 1.135,
+      "pattern": "large_txt",
+      "qps_max": 398070.512,
+      "qps_median": 393788.639,
+      "qps_min": 388579.362,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 9835607
+      },
+      "repetitions": 5,
+      "response_bytes_median": 16541,
+      "response_mib_s_median": 6211.908,
+      "sent": 9835607,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 833.034,
+      "completed": 17609,
+      "condition": "txt-16384",
+      "condition_label": "16384 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 827.392,
+      "p95_ms_median": 1556.479,
+      "p999_ms_median": 1818.624,
+      "p99_ms_median": 1687.552,
+      "pattern": "large_txt",
+      "qps_max": 904.399,
+      "qps_median": 577.525,
+      "qps_min": 531.633,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 17609
+      },
+      "repetitions": 5,
+      "response_bytes_median": 16510,
+      "response_mib_s_median": 9.093,
+      "sent": 17609,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.491,
+      "completed": 2055566,
+      "condition": "txt-256",
+      "condition_label": "256 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 1.488,
+      "p95_ms_median": 2.655,
+      "p999_ms_median": 3.424,
+      "p99_ms_median": 2.975,
+      "pattern": "large_txt",
+      "qps_max": 82380.064,
+      "qps_median": 82206.019,
+      "qps_min": 81984.449,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 2055566
+      },
+      "repetitions": 5,
+      "response_bytes_median": 346,
+      "response_mib_s_median": 27.126,
+      "sent": 2055566,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.183,
+      "completed": 14333676,
+      "condition": "txt-256",
+      "condition_label": "256 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.137,
+      "p95_ms_median": 0.507,
+      "p999_ms_median": 1.103,
+      "p99_ms_median": 0.775,
+      "pattern": "large_txt",
+      "qps_max": 587703.762,
+      "qps_median": 574635.37,
+      "qps_min": 559478.46,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 14333676
+      },
+      "repetitions": 5,
+      "response_bytes_median": 346,
+      "response_mib_s_median": 189.613,
+      "sent": 14333676,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 281.392,
+      "completed": 47676,
+      "condition": "txt-256",
+      "condition_label": "256 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 247.808,
+      "p95_ms_median": 647.168,
+      "p999_ms_median": 974.847,
+      "p99_ms_median": 892.928,
+      "pattern": "large_txt",
+      "qps_max": 2010.46,
+      "qps_median": 1782.135,
+      "qps_min": 1704.682,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 47676
+      },
+      "repetitions": 5,
+      "response_bytes_median": 317,
+      "response_mib_s_median": 0.539,
+      "sent": 47676,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 2.213,
+      "completed": 1396525,
+      "condition": "txt-4096",
+      "condition_label": "4096 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 2.208,
+      "p95_ms_median": 3.935,
+      "p999_ms_median": 4.8,
+      "p99_ms_median": 4.287,
+      "pattern": "large_txt",
+      "qps_max": 56003.496,
+      "qps_median": 55861.75,
+      "qps_min": 55683.682,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 1396525
+      },
+      "repetitions": 5,
+      "response_bytes_median": 4203,
+      "response_mib_s_median": 223.91,
+      "sent": 1396525,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.233,
+      "completed": 12065177,
+      "condition": "txt-4096",
+      "condition_label": "4096 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.17,
+      "p95_ms_median": 0.648,
+      "p999_ms_median": 1.328,
+      "p99_ms_median": 0.984,
+      "pattern": "large_txt",
+      "qps_max": 486490.854,
+      "qps_median": 481197.712,
+      "qps_min": 479412.885,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 12065177
+      },
+      "repetitions": 5,
+      "response_bytes_median": 4203,
+      "response_mib_s_median": 1928.781,
+      "sent": 12065177,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 391.428,
+      "completed": 33288,
+      "condition": "txt-4096",
+      "condition_label": "4096 B TXT",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 331.776,
+      "p95_ms_median": 942.079,
+      "p999_ms_median": 1392.639,
+      "p99_ms_median": 1163.263,
+      "pattern": "large_txt",
+      "qps_max": 1327.741,
+      "qps_median": 1266.575,
+      "qps_min": 1110.02,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 33288
+      },
+      "repetitions": 5,
+      "response_bytes_median": 4173,
+      "response_mib_s_median": 5.041,
+      "sent": 33288,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.062,
+      "completed": 2888250,
+      "condition": "nx-000",
+      "condition_label": "0% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.507,
+      "p95_ms_median": 3.872,
+      "p999_ms_median": 10.111,
+      "p99_ms_median": 6.591,
+      "pattern": "nx_ratio",
+      "qps_max": 116244.239,
+      "qps_median": 115541.838,
+      "qps_min": 114892.381,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 2888250
+      },
+      "repetitions": 5,
+      "response_bytes_median": 88,
+      "response_mib_s_median": 9.697,
+      "sent": 2888250,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.2,
+      "completed": 15141680,
+      "condition": "nx-000",
+      "condition_label": "0% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.202,
+      "p95_ms_median": 0.222,
+      "p999_ms_median": 0.396,
+      "p99_ms_median": 0.242,
+      "pattern": "nx_ratio",
+      "qps_max": 613558.171,
+      "qps_median": 606386.94,
+      "qps_min": 596349.307,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 15141680
+      },
+      "repetitions": 5,
+      "response_bytes_median": 88,
+      "response_mib_s_median": 50.89,
+      "sent": 15141680,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 23.161,
+      "completed": 554489,
+      "condition": "nx-000",
+      "condition_label": "0% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 10.111,
+      "p95_ms_median": 89.088,
+      "p999_ms_median": 145.407,
+      "p99_ms_median": 119.807,
+      "pattern": "nx_ratio",
+      "qps_max": 22193.21,
+      "qps_median": 21981.843,
+      "qps_min": 21841.578,
+      "rcode_ratios": {
+        "NOERROR": 1.0
+      },
+      "rcodes": {
+        "NOERROR": 554489
+      },
+      "repetitions": 5,
+      "response_bytes_median": 61,
+      "response_mib_s_median": 1.279,
+      "sent": 554489,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.077,
+      "completed": 2839613,
+      "condition": "nx-025",
+      "condition_label": "25% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.491,
+      "p95_ms_median": 4.063,
+      "p999_ms_median": 11.391,
+      "p99_ms_median": 7.104,
+      "pattern": "nx_ratio",
+      "qps_max": 114154.106,
+      "qps_median": 113769.552,
+      "qps_min": 112887.715,
+      "rcode_ratios": {
+        "NOERROR": 0.749396,
+        "NXDOMAIN": 0.250604
+      },
+      "rcodes": {
+        "NOERROR": 2127994,
+        "NXDOMAIN": 711619
+      },
+      "repetitions": 5,
+      "response_bytes_median": 107,
+      "response_mib_s_median": 11.609,
+      "sent": 2839613,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.214,
+      "completed": 14202402,
+      "condition": "nx-025",
+      "condition_label": "25% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.213,
+      "p95_ms_median": 0.245,
+      "p999_ms_median": 0.435,
+      "p99_ms_median": 0.276,
+      "pattern": "nx_ratio",
+      "qps_max": 570015.651,
+      "qps_median": 568942.415,
+      "qps_min": 565295.701,
+      "rcode_ratios": {
+        "NOERROR": 0.75019,
+        "NXDOMAIN": 0.24981
+      },
+      "rcodes": {
+        "NOERROR": 10654496,
+        "NXDOMAIN": 3547906
+      },
+      "repetitions": 5,
+      "response_bytes_median": 107,
+      "response_mib_s_median": 58.057,
+      "sent": 14202402,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 24.834,
+      "completed": 516386,
+      "condition": "nx-025",
+      "condition_label": "25% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 10.624,
+      "p95_ms_median": 95.231,
+      "p999_ms_median": 186.368,
+      "p99_ms_median": 157.695,
+      "pattern": "nx_ratio",
+      "qps_max": 20599.947,
+      "qps_median": 20506.346,
+      "qps_min": 20401.075,
+      "rcode_ratios": {
+        "NOERROR": 0.750398,
+        "NXDOMAIN": 0.249602
+      },
+      "rcodes": {
+        "NOERROR": 387495,
+        "NXDOMAIN": 128891
+      },
+      "repetitions": 5,
+      "response_bytes_median": 73,
+      "response_mib_s_median": 1.428,
+      "sent": 516386,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.097,
+      "completed": 2796338,
+      "condition": "nx-050",
+      "condition_label": "50% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.483,
+      "p95_ms_median": 4.16,
+      "p999_ms_median": 11.904,
+      "p99_ms_median": 6.976,
+      "pattern": "nx_ratio",
+      "qps_max": 112418.345,
+      "qps_median": 111956.927,
+      "qps_min": 111063.481,
+      "rcode_ratios": {
+        "NOERROR": 0.500833,
+        "NXDOMAIN": 0.499167
+      },
+      "rcodes": {
+        "NOERROR": 1400498,
+        "NXDOMAIN": 1395840
+      },
+      "repetitions": 5,
+      "response_bytes_median": 127,
+      "response_mib_s_median": 13.56,
+      "sent": 2796338,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.229,
+      "completed": 13331287,
+      "condition": "nx-050",
+      "condition_label": "50% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.229,
+      "p95_ms_median": 0.268,
+      "p999_ms_median": 0.491,
+      "p99_ms_median": 0.299,
+      "pattern": "nx_ratio",
+      "qps_max": 539220.394,
+      "qps_median": 533934.744,
+      "qps_min": 525531.684,
+      "rcode_ratios": {
+        "NOERROR": 0.50107,
+        "NXDOMAIN": 0.49893
+      },
+      "rcodes": {
+        "NOERROR": 6679914,
+        "NXDOMAIN": 6651373
+      },
+      "repetitions": 5,
+      "response_bytes_median": 127,
+      "response_mib_s_median": 64.668,
+      "sent": 13331287,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 26.581,
+      "completed": 484591,
+      "condition": "nx-050",
+      "condition_label": "50% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 11.136,
+      "p95_ms_median": 99.328,
+      "p999_ms_median": 198.655,
+      "p99_ms_median": 157.695,
+      "pattern": "nx_ratio",
+      "qps_max": 19414.826,
+      "qps_median": 19140.767,
+      "qps_min": 19058.067,
+      "rcode_ratios": {
+        "NOERROR": 0.501594,
+        "NXDOMAIN": 0.498406
+      },
+      "rcodes": {
+        "NOERROR": 243068,
+        "NXDOMAIN": 241523
+      },
+      "repetitions": 5,
+      "response_bytes_median": 85,
+      "response_mib_s_median": 1.552,
+      "sent": 484591,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.111,
+      "completed": 2761562,
+      "condition": "nx-075",
+      "condition_label": "75% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.491,
+      "p95_ms_median": 4.16,
+      "p999_ms_median": 11.391,
+      "p99_ms_median": 7.359,
+      "pattern": "nx_ratio",
+      "qps_max": 111461.904,
+      "qps_median": 110472.944,
+      "qps_min": 109480.118,
+      "rcode_ratios": {
+        "NOERROR": 0.250449,
+        "NXDOMAIN": 0.749551
+      },
+      "rcodes": {
+        "NOERROR": 691631,
+        "NXDOMAIN": 2069931
+      },
+      "repetitions": 5,
+      "response_bytes_median": 147,
+      "response_mib_s_median": 15.487,
+      "sent": 2761562,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.245,
+      "completed": 12593997,
+      "condition": "nx-075",
+      "condition_label": "75% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.245,
+      "p95_ms_median": 0.291,
+      "p999_ms_median": 0.535,
+      "p99_ms_median": 0.331,
+      "pattern": "nx_ratio",
+      "qps_max": 507644.916,
+      "qps_median": 502917.863,
+      "qps_min": 502155.887,
+      "rcode_ratios": {
+        "NOERROR": 0.250206,
+        "NXDOMAIN": 0.749794
+      },
+      "rcodes": {
+        "NOERROR": 3151097,
+        "NXDOMAIN": 9442900
+      },
+      "repetitions": 5,
+      "response_bytes_median": 147,
+      "response_mib_s_median": 70.504,
+      "sent": 12593997,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 28.058,
+      "completed": 456574,
+      "condition": "nx-075",
+      "condition_label": "75% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 10.624,
+      "p95_ms_median": 103.424,
+      "p999_ms_median": 178.175,
+      "p99_ms_median": 145.407,
+      "pattern": "nx_ratio",
+      "qps_max": 18196.456,
+      "qps_median": 18129.108,
+      "qps_min": 18035.11,
+      "rcode_ratios": {
+        "NOERROR": 0.251447,
+        "NXDOMAIN": 0.748553
+      },
+      "rcodes": {
+        "NOERROR": 114804,
+        "NXDOMAIN": 341770
+      },
+      "repetitions": 5,
+      "response_bytes_median": 97,
+      "response_mib_s_median": 1.677,
+      "sent": 456574,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 1.12,
+      "completed": 2731899,
+      "condition": "nx-100",
+      "condition_label": "100% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.499,
+      "p95_ms_median": 4.287,
+      "p999_ms_median": 11.391,
+      "p99_ms_median": 7.487,
+      "pattern": "nx_ratio",
+      "qps_max": 109627.659,
+      "qps_median": 109521.451,
+      "qps_min": 108666.689,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 2731899
+      },
+      "repetitions": 5,
+      "response_bytes_median": 167,
+      "response_mib_s_median": 17.443,
+      "sent": 2731899,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.258,
+      "completed": 11961357,
+      "condition": "nx-100",
+      "condition_label": "100% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.259,
+      "p95_ms_median": 0.316,
+      "p999_ms_median": 0.615,
+      "p99_ms_median": 0.356,
+      "pattern": "nx_ratio",
+      "qps_max": 483658.688,
+      "qps_median": 477388.022,
+      "qps_min": 474753.713,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 11961357
+      },
+      "repetitions": 5,
+      "response_bytes_median": 167,
+      "response_mib_s_median": 76.031,
+      "sent": 11961357,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 29.613,
+      "completed": 434624,
+      "condition": "nx-100",
+      "condition_label": "100% NXDOMAIN",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 12.928,
+      "p95_ms_median": 113.663,
+      "p999_ms_median": 198.655,
+      "p99_ms_median": 149.504,
+      "pattern": "nx_ratio",
+      "qps_max": 17348.583,
+      "qps_median": 17164.582,
+      "qps_min": 17146.125,
+      "rcode_ratios": {
+        "NXDOMAIN": 1.0
+      },
+      "rcodes": {
+        "NXDOMAIN": 434624
+      },
+      "repetitions": 5,
+      "response_bytes_median": 110,
+      "response_mib_s_median": 1.801,
+      "sent": 434624,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 0.934,
+      "completed": 3292197,
+      "condition": "mixed-pos25-nx25-refused50",
+      "condition_label": "25% NOERROR / 25% NXDOMAIN / 50% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.632,
+      "p95_ms_median": 2.719,
+      "p999_ms_median": 6.335,
+      "p99_ms_median": 4.16,
+      "pattern": "refused",
+      "qps_max": 132521.771,
+      "qps_median": 131659.985,
+      "qps_min": 130782.46,
+      "rcode_ratios": {
+        "NOERROR": 0.249999,
+        "NXDOMAIN": 0.25,
+        "REFUSED": 0.500001
+      },
+      "rcodes": {
+        "NOERROR": 823047,
+        "NXDOMAIN": 823048,
+        "REFUSED": 1646102
+      },
+      "repetitions": 5,
+      "response_bytes_median": 92,
+      "response_mib_s_median": 11.552,
+      "sent": 3292197,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.195,
+      "completed": 15578479,
+      "condition": "mixed-pos25-nx25-refused50",
+      "condition_label": "25% NOERROR / 25% NXDOMAIN / 50% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.193,
+      "p95_ms_median": 0.217,
+      "p999_ms_median": 0.388,
+      "p99_ms_median": 0.249,
+      "pattern": "refused",
+      "qps_max": 631862.085,
+      "qps_median": 622194.201,
+      "qps_min": 618324.646,
+      "rcode_ratios": {
+        "NOERROR": 0.25,
+        "NXDOMAIN": 0.25,
+        "REFUSED": 0.5
+      },
+      "rcodes": {
+        "NOERROR": 3894617,
+        "NXDOMAIN": 3894620,
+        "REFUSED": 7789242
+      },
+      "repetitions": 5,
+      "response_bytes_median": 92,
+      "response_mib_s_median": 54.59,
+      "sent": 15578479,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 13.842,
+      "completed": 925711,
+      "condition": "mixed-pos25-nx25-refused50",
+      "condition_label": "25% NOERROR / 25% NXDOMAIN / 50% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 5.696,
+      "p95_ms_median": 51.712,
+      "p999_ms_median": 115.712,
+      "p99_ms_median": 87.039,
+      "pattern": "refused",
+      "qps_max": 36943.801,
+      "qps_median": 36838.369,
+      "qps_min": 36742.648,
+      "rcode_ratios": {
+        "NOERROR": 0.249997,
+        "NXDOMAIN": 0.249999,
+        "REFUSED": 0.500004
+      },
+      "rcodes": {
+        "NOERROR": 231425,
+        "NXDOMAIN": 231427,
+        "REFUSED": 462859
+      },
+      "repetitions": 5,
+      "response_bytes_median": 71,
+      "response_mib_s_median": 2.494,
+      "sent": 925711,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 0.946,
+      "completed": 3251133,
+      "condition": "nx50-refused50",
+      "condition_label": "50% NXDOMAIN / 50% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.648,
+      "p95_ms_median": 2.719,
+      "p999_ms_median": 6.079,
+      "p99_ms_median": 4.287,
+      "pattern": "refused",
+      "qps_max": 130661.554,
+      "qps_median": 130010.9,
+      "qps_min": 129435.849,
+      "rcode_ratios": {
+        "NXDOMAIN": 0.5,
+        "REFUSED": 0.5
+      },
+      "rcodes": {
+        "NXDOMAIN": 1625567,
+        "REFUSED": 1625566
+      },
+      "repetitions": 5,
+      "response_bytes_median": 112,
+      "response_mib_s_median": 13.887,
+      "sent": 3251133,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.207,
+      "completed": 14726580,
+      "condition": "nx50-refused50",
+      "condition_label": "50% NXDOMAIN / 50% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.206,
+      "p95_ms_median": 0.229,
+      "p999_ms_median": 0.403,
+      "p99_ms_median": 0.259,
+      "pattern": "refused",
+      "qps_max": 592010.896,
+      "qps_median": 587469.394,
+      "qps_min": 586856.734,
+      "rcode_ratios": {
+        "NXDOMAIN": 0.5,
+        "REFUSED": 0.5
+      },
+      "rcodes": {
+        "NXDOMAIN": 7363290,
+        "REFUSED": 7363290
+      },
+      "repetitions": 5,
+      "response_bytes_median": 112,
+      "response_mib_s_median": 62.749,
+      "sent": 14726580,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 15.269,
+      "completed": 837330,
+      "condition": "nx50-refused50",
+      "condition_label": "50% NXDOMAIN / 50% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 7.744,
+      "p95_ms_median": 55.807,
+      "p999_ms_median": 125.951,
+      "p99_ms_median": 84.992,
+      "pattern": "refused",
+      "qps_max": 33440.995,
+      "qps_median": 33380.319,
+      "qps_min": 32981.53,
+      "rcode_ratios": {
+        "NXDOMAIN": 0.500001,
+        "REFUSED": 0.499999
+      },
+      "rcodes": {
+        "NXDOMAIN": 418666,
+        "REFUSED": 418664
+      },
+      "repetitions": 5,
+      "response_bytes_median": 84,
+      "response_mib_s_median": 2.674,
+      "sent": 837330,
+      "target": "powerdns"
+    },
+    {
+      "avg_latency_ms_median": 0.675,
+      "completed": 4618722,
+      "condition": "refused-only",
+      "condition_label": "100% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.535,
+      "p95_ms_median": 1.679,
+      "p999_ms_median": 3.551,
+      "p99_ms_median": 2.463,
+      "pattern": "refused",
+      "qps_max": 185697.863,
+      "qps_median": 185080.599,
+      "qps_min": 183551.371,
+      "rcode_ratios": {
+        "REFUSED": 1.0
+      },
+      "rcodes": {
+        "REFUSED": 4618722
+      },
+      "repetitions": 5,
+      "response_bytes_median": 58,
+      "response_mib_s_median": 10.237,
+      "sent": 4618722,
+      "target": "handler"
+    },
+    {
+      "avg_latency_ms_median": 0.213,
+      "completed": 14295141,
+      "condition": "refused-only",
+      "condition_label": "100% REFUSED",
+      "lost": 0,
+      "lost_ratio": 0.0,
+      "p50_ms_median": 0.213,
+      "p95_ms_median": 0.237,
+      "p999_ms_median": 0.535,
+      "p99_ms_median": 0.316,
+      "pattern": "refused",
+      "qps_max": 579496.53,
+      "qps_median": 572076.262,
+      "qps_min": 563009.77,
+      "rcode_ratios": {
+        "REFUSED": 1.0
+      },
+      "rcodes": {
+        "REFUSED": 14295141
+      },
+      "repetitions": 5,
+      "response_bytes_median": 58,
+      "response_mib_s_median": 31.643,
+      "sent": 14295141,
+      "target": "memory"
+    },
+    {
+      "avg_latency_ms_median": 0.556,
+      "completed": 19624672,
+      "condition": "refused-only",
+      "condition_label": "100% REFUSED",
+      "lost": 414,
+      "lost_ratio": 2.1e-05,
+      "p50_ms_median": 0.491,
+      "p95_ms_median": 1.2,
+      "p999_ms_median": 1.968,
+      "p99_ms_median": 1.551,
+      "pattern": "refused",
+      "qps_max": 828197.223,
+      "qps_median": 812246.489,
+      "qps_min": 710180.773,
+      "rcode_ratios": {
+        "REFUSED": 1.0
+      },
+      "rcodes": {
+        "REFUSED": 19624672
+      },
+      "repetitions": 5,
+      "response_bytes_median": 58,
+      "response_mib_s_median": 44.928,
+      "sent": 19625086,
+      "target": "powerdns"
+    }
+  ]
+}
