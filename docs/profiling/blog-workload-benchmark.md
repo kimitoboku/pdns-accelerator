@@ -30,10 +30,29 @@ adapter, not a serving path.
 | `handler` | `auth-server --handler-socket`, MySQL 8.4.13 + C++ `pdns_handler` plugin, 8 workers, 32 RPC connections |
 | `memory` | `auth-server --zone-dir`, `MemoryStorage`, one zonefile |
 
-- Host: aarch64, 20 CPUs (10x Cortex-X925 + 10x Cortex-A725), 121 GiB RAM,
-  Linux 7.0.0-1027-nvidia.
-- Server CPU set (including the MySQL containers): CPUs 5-9.
-- Loader CPU set: CPUs 0-4,10-19.
+### Host specifications
+
+| Item | Capture value |
+|---|---|
+| Hostname | `sparkunn` |
+| OS / architecture | Ubuntu 24.04.5 LTS (Noble Numbat), aarch64 |
+| Kernel | `Linux 7.0.0-1027-nvidia #28~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 3 01:49:45 UTC 2026` |
+| CPU | ARM 20 logical CPUs (1 thread/core, 1 socket, no SMT): 10x Cortex-X925 up to 3900 MHz + 10x Cortex-A725 up to 2808 MHz |
+| CPU caches | L1d 1.3 MiB (20 instances), L1i 1.3 MiB (20 instances), L2 25 MiB (20 instances), L3 24 MiB (2 instances) |
+| NUMA | 1 node (`0-19`) |
+| Memory | 121 GiB RAM, 15 GiB swap; at capture: 6.2 GiB used, 107 GiB free, 115 GiB available |
+| Server CPU set | CPUs `5-9` (PowerDNS/handler/memory targets and both MySQL containers) |
+| Loader CPU set | CPUs `0-4,10-19` |
+| Container/runtime | Docker Engine 29.6.2, Compose v5.2.0, containerd v2.2.5, runc 1.3.6 |
+| Build/load tools | Rust/cargo 1.95.0, dnsperf 2.14.0 |
+
+The captured host details are also retained in
+`docs/profiling/results/20261220T052942Z/blog-benchmark/environment.txt`
+(`lscpu`, `free -h`, `uname`, Docker, git),
+`capture-environment.txt` (tool/compose/MySQL metadata), `images.txt`, and
+`mysql-and-pins.txt`. New captures from `tools/run_blog_bench.py` additionally
+write the same CPU/memory/OS/cpuset/storage block to `host-info.txt`.
+
 - MySQL: 8.4.13, InnoDB buffer pool 4,697,620,480 bytes (~4.4 GiB),
   `max_connections=500`, `performance_schema=OFF`, `log_bin=OFF`,
   `skip_name_resolve=ON`, `table_open_cache=8000`. The handler database keeps

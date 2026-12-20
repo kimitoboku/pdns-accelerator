@@ -440,9 +440,48 @@ def validate_record(condition: Condition, record: dict) -> list[str]:
     return failures
 
 
+def capture_host_info(output: Path, args: argparse.Namespace) -> dict[str, str]:
+    def run_text(command: list[str]) -> str:
+        completed = subprocess.run(command, capture_output=True, text=True)
+        return (completed.stdout + completed.stderr).strip()
+
+    os_release_path = Path("/etc/os-release")
+    os_release = (
+        os_release_path.read_text(encoding="utf-8").strip()
+        if os_release_path.exists()
+        else "unavailable"
+    )
+    cgroup_path = Path("/sys/fs/cgroup/cpuset.cpus.effective")
+    cgroup_cpuset = (
+        cgroup_path.read_text(encoding="utf-8").strip()
+        if cgroup_path.exists()
+        else "unavailable"
+    )
+    sections = {
+        "captured_at_utc": utc_timestamp(),
+        "hostname": run_text(["hostname"]),
+        "os_release": os_release,
+        "uname": run_text(["uname", "-a"]),
+        "lscpu": run_text(["lscpu"]),
+        "memory": run_text(["free", "-h"]),
+        "nproc": run_text(["nproc"]),
+        "server_cpuset": args.server_cores,
+        "loader_cpuset": args.loader_cores,
+        "cgroup_cpuset_effective": cgroup_cpuset,
+        "storage": run_text(["df", "-h", str(ROOT_DIR)]),
+        "docker_version": run_text(["docker", "version"]),
+    }
+    text = "\n\n".join(
+        f"== {name} ==\n{value.strip()}" for name, value in sections.items()
+    )
+    (output / "host-info.txt").write_text(text + "\n", encoding="utf-8")
+    return sections
+
+
 def capture_metadata(output: Path, dataset: Path, args: argparse.Namespace,
                      conditions: list[Condition]) -> dict:
     environment = rb.capture_environment(output)
+    host = capture_host_info(output, args)
     (output / "dataset-metadata.json").write_text(
         (dataset / "metadata.json").read_text(encoding="utf-8"),
         encoding="utf-8",
@@ -508,6 +547,13 @@ def capture_metadata(output: Path, dataset: Path, args: argparse.Namespace,
 
     return {
         "environment": environment,
+        "host": {
+            "hostname": host["hostname"],
+            "os_release": host["os_release"],
+            "uname": host["uname"],
+            "lscpu": host["lscpu"],
+            "memory": host["memory"],
+        },
         "conditions": [
             {
                 "pattern": c.pattern,
@@ -753,6 +799,7 @@ def render_markdown(summary: list[dict], meta: dict,
         f"within {RCODE_TOLERANCE:.0%}.",
         f"- Validation failures: {len(failures)}.",
         "- Raw per-run JSON is in `raw.jsonl`; full dnsperf output is in `raw/`.",
+        "- Host CPU/memory specs, OS, cpusets, and storage are in `host-info.txt`.",
         "- The large TXT workload uses TCP so responses are not UDP-truncated.",
         "- The Kaminsky-style workload emulates unique random-subdomain",
         "  NXDOMAIN queries; it does not spoof transaction IDs or source ports.",
